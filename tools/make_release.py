@@ -14,7 +14,8 @@ __version__ = "0.1.0"
 
 REPO = Path(__file__).resolve().parent.parent
 RELEASE = REPO / "latest_release"
-TOP_LEVEL_FILES = ["process_invoices.py", "config.toml", "requirements.txt", "README.md", "HISTORY.md"]
+TOP_LEVEL_FILES = ["setup.cmd", "run_script.cmd", "process_invoices.py", "config.toml",
+                   "requirements.txt", "README.md", "HISTORY.md"]
 PACKAGE = "invoiceflow"
 
 

@@ -11,31 +11,24 @@ Copy the **contents of `latest_release`** to the Windows machine, for example to
 if you changed it, and compare it with the new one. Never copy a workbook over the live
 `invoiceList.xlsx`.
 
-In `cmd`:
-
-```cmd
-cd /d D:\AI_local\processInvoice
-py -3.14 -m venv .venv
-.venv\Scripts\activate
-python -m pip install -r requirements.txt
-```
-
-Check `config.toml` (base folder, model name, endpoint). Then test the system; this changes nothing:
-
-```cmd
-python process_invoices.py --check
-```
+Then double-click **`setup.cmd`** in that folder. It creates the Python environment (`.venv`),
+installs the packages and runs a check of folders, workbook, Ollama and model. It changes nothing
+in the data folder. Run it again after copying a new version. Check `config.toml` first
+(base folder, model name, endpoint).
 
 ## Daily use
 
+Double-click **`run_script.cmd`**. It runs the whole workflow and keeps the window open at the end.
+Options can be added when it is called from `cmd`:
+
 ```cmd
-cd /d D:\AI_local\processInvoice
-.venv\Scripts\activate
-python process_invoices.py --dry-run
-python process_invoices.py
+D:\AI_local\processInvoice\run_script.cmd --dry-run
+D:\AI_local\processInvoice\run_script.cmd --config config_test.toml
+D:\AI_local\processInvoice\setup.cmd --config config_test.toml
 ```
 
 - `--dry-run` reads all invoices and shows what would happen, but changes no file and no workbook.
+- `--config FILE` uses another config file (for example a test folder); `setup.cmd` accepts it too.
 - A normal run books invoices of known suppliers and moves them to `invoiceOUT`.
 - New suppliers are added to the sheets `paymentMethods` and `bookingCodes` with empty values. Fill in
   Payment Method and Booking Code in Excel, save, **close Excel**, and run again.
@@ -51,7 +44,7 @@ D:\AI_local\readInvoice\
   logs\     run_YYYY-MM-DD_HH-MM-SS.log, one per normal run (last 30 kept)
 ```
 
-Other options: `--config FILE` uses another config file, `--version` shows the version.
+`run_script.cmd --version` shows the installed version.
 
 ## Development (Linux VM)
 

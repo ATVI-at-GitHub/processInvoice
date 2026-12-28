@@ -53,11 +53,11 @@ Consequences for the coding agent:
 - Do not install Ollama or download models in the VM, and do not try to reach the Windows machine, unless Peter asks.
 - Put the Ollama call behind a small interface and use a fake in tests. All other logic must be testable on Linux with temporary folders.
 - Take the base folder from the config file `config.toml` next to the script, read with the built-in `tomllib` (**DEFAULT**). A `--config` option selects another file. Default base folder: `D:\AI_local\readInvoice`. Tests override it. Do not hard-code it elsewhere.
-- Use `pathlib` and only cross-platform code. No bash scripts or Linux-only packages in the deliverable.
+- Use `pathlib` and only cross-platform code. No bash scripts or Linux-only packages in the deliverable. Exception: the Windows launchers `setup.cmd` (once per version: `.venv`, packages, `--check`) and `run_script.cmd` (runs the workflow, passes options on, keeps the window open). They are ASCII with CRLF line endings (`.gitattributes`), carry the version in their `REM` line, and are tested only on Windows by Peter.
 - Write commands for Peter in Windows cmd syntax.
 - Provide a `--check` option that tests the target system without changing anything: folders, workbook and sheets, workbook not locked, Ollama reachable, model installed.
 - Provide a `--dry-run` option that extracts and reports, but changes no file or workbook.
-- Peter copies the files to Windows by hand. `latest_release/` always holds exactly the files needed to run the tool there: `process_invoices.py`, `config.toml`, `requirements.txt`, `README.md`, `HISTORY.md` and `invoiceflow/*.py` (no tests, no workbook). After every change to these files, and for every new version, run `.venv/bin/python tools/make_release.py` and commit the result; a test fails if the folder is out of date. Never edit files in `latest_release/` directly. Never overwrite the live `invoiceList.xlsx` with a copy from the VM.
+- Peter copies the files to Windows by hand. `latest_release/` always holds exactly the files needed to run the tool there: `setup.cmd`, `run_script.cmd`, `process_invoices.py`, `config.toml`, `requirements.txt`, `README.md`, `HISTORY.md` and `invoiceflow/*.py` (no tests, no workbook). After every change to these files, and for every new version, run `.venv/bin/python tools/make_release.py` and commit the result; a test fails if the folder is out of date. Never edit files in `latest_release/` directly. Never overwrite the live `invoiceList.xlsx` with a copy from the VM.
 
 ## Target system
 
