@@ -11,7 +11,7 @@ from typing import Iterable
 
 from .models import ExtractedInvoice
 
-__version__ = "0.1.0"
+__version__ = "0.9.1"
 
 # Typical names of the XML embedded in ZUGFeRD/Factur-X/XRechnung PDFs.
 EMBEDDED_XML_NAMES = ("factur-x.xml", "zugferd-invoice.xml", "zugferd_invoice.xml", "xrechnung.xml")

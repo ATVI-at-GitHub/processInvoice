@@ -11,7 +11,7 @@ from typing import Callable, Protocol
 from .einvoice import EInvoiceError, embedded_xml_from_pdf, parse_einvoice_xml
 from .models import ExtractedInvoice
 
-__version__ = "0.1.0"
+__version__ = "0.9.1"
 
 log = logging.getLogger("invoiceflow.extract")
 

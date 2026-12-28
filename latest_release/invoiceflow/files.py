@@ -8,7 +8,7 @@ import re
 import shutil
 from pathlib import Path
 
-__version__ = "0.1.0"
+__version__ = "0.9.1"
 
 PART_SUFFIX = ".part"
 IGNORED_NAMES = {"desktop.ini", "thumbs.db", ".ds_store"}

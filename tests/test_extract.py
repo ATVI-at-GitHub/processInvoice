@@ -11,7 +11,7 @@ from invoiceflow.einvoice import EInvoiceError, parse_einvoice_xml
 from invoiceflow.extract import ExtractionError, Extractor
 from invoiceflow.models import ExtractedInvoice
 
-__version__ = "0.1.0"
+__version__ = "0.9.1"
 
 CII = """<?xml version="1.0" encoding="UTF-8"?>
 <rsm:CrossIndustryInvoice xmlns:rsm="urn:un:unece:uncefact:data:standard:CrossIndustryInvoice:100"

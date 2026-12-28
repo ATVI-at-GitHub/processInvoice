@@ -1,5 +1,5 @@
 @echo off
-REM processInvoice setup - version 0.1.0
+REM processInvoice setup - version 0.9.1
 REM Run once after copying a new version. Creates the Python environment in .venv,
 REM installs the packages and checks the system (changes nothing in the data folder).
 REM Optional: setup.cmd --config config_test.toml  (checks the test folder instead)

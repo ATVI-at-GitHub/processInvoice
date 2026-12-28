@@ -12,10 +12,12 @@ from invoiceflow.config import ConfigError, load_config
 
 from .conftest import REPO
 
-__version__ = "0.1.0"
+__version__ = "0.9.1"
 
 VERSION_LINE = re.compile(r'^__version__ = "(\d+\.\d+\.\d+)"$', re.MULTILINE)
-HISTORY_HEADING = re.compile(r"^## (?:v(\d+\.\d+\.\d+) – \d{4}-\d{2}-\d{2}|Unreleased \(v(\d+\.\d+\.\d+)\))$", re.MULTILINE)
+CMD_VERSION = re.compile(r"^REM processInvoice \w+ - version (\d+\.\d+\.\d+)\r$", re.MULTILINE)
+HISTORY_HEADING = re.compile(r"^## v(\d+\.\d+\.\d+) – \d{4}-\d{2}-\d{2}$", re.MULTILINE)
+CMD_FILES = ("setup.cmd", "run_script.cmd", "uninstall.cmd")
 
 
 def source_files() -> list[Path]:
@@ -23,27 +25,39 @@ def source_files() -> list[Path]:
     return sorted(p for p in REPO.rglob("*.py") if not skip & set(p.relative_to(REPO).parts))
 
 
-def test_every_source_file_has_the_same_version_as_history():
-    versions = {}
+def as_tuple(version: str) -> tuple[int, ...]:
+    return tuple(int(x) for x in version.split("."))
+
+
+def test_versions_match_history():
+    """The program version (invoiceflow/__init__.py) is the newest version in HISTORY.md.
+    Every other file carries the version of the commit that last changed it, so it can be
+    older, but never newer."""
+    program = VERSION_LINE.findall((REPO / "invoiceflow" / "__init__.py").read_text(encoding="utf-8"))
+    assert len(program) == 1
+    program = program[0]
+    history = HISTORY_HEADING.findall((REPO / "HISTORY.md").read_text(encoding="utf-8"))
+    assert history, "HISTORY.md needs headings '## vX.Y.Z – YYYY-MM-DD'"
+    assert history[0] == program, "newest HISTORY.md entry must be the program version"
+    assert history == sorted(history, key=as_tuple, reverse=True), "HISTORY.md must list the newest version first"
     for p in source_files():
         found = VERSION_LINE.findall(p.read_text(encoding="utf-8"))
         assert len(found) == 1, f"{p.relative_to(REPO)} must contain exactly one __version__ line"
-        versions[str(p.relative_to(REPO))] = found[0]
-    assert len(set(versions.values())) == 1, versions
-    history = (REPO / "HISTORY.md").read_text(encoding="utf-8")
-    first = HISTORY_HEADING.search(history)
-    assert first, "HISTORY.md needs a heading '## vX.Y.Z – YYYY-MM-DD' or '## Unreleased (vX.Y.Z)'"
-    assert (first[1] or first[2]) == next(iter(versions.values()))
-    for cmd in ("setup.cmd", "run_script.cmd", "uninstall.cmd"):
+        assert as_tuple(found[0]) <= as_tuple(program), f"{p.relative_to(REPO)} is newer than the program"
+    for cmd in CMD_FILES:
         text = (REPO / cmd).read_bytes().decode("ascii")
-        assert f"- version {first[1] or first[2]}\r\n" in text, f"{cmd} needs the current version in its REM line"
+        found = CMD_VERSION.findall(text)
+        assert len(found) == 1, f"{cmd} needs one line 'REM processInvoice <name> - version X.Y.Z'"
+        assert as_tuple(found[0]) <= as_tuple(program), f"{cmd} is newer than the program"
         assert "\n" not in text.replace("\r\n", ""), f"{cmd} must use CRLF line endings"
 
 
 def test_version_option(capsys):
     with pytest.raises(SystemExit):
         cli.main(["--version"], default_config=REPO / "config.toml")
-    assert "0.1.0" in capsys.readouterr().out
+    from invoiceflow import __version__ as program
+
+    assert program in capsys.readouterr().out
 
 
 def test_shipped_config_is_valid():
@@ -93,7 +107,9 @@ def test_normal_run_writes_log_file_and_rotates(env, monkeypatch):
     remaining = sorted(p.name for p in logs.iterdir())
     assert len(remaining) == 30
     newest = remaining[-1]
-    assert "process_invoices 0.1.0" in (logs / newest).read_text(encoding="utf-8")
+    from invoiceflow import __version__ as program
+
+    assert f"process_invoices {program}" in (logs / newest).read_text(encoding="utf-8")
 
 
 def test_latest_release_folder_is_up_to_date():

@@ -13,7 +13,7 @@ from .extract import Extractor, OllamaModel
 from .processor import Run
 from .workbook import InvoiceWorkbook, WorkbookError, check_writable, excel_lock_file
 
-__version__ = "0.1.0"
+__version__ = "0.9.1"
 
 LOGGER_NAME = "invoiceflow"
 LOG_PREFIX = "run_"

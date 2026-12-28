@@ -9,7 +9,7 @@ from invoiceflow.suppliers import is_similar, normalize_name
 
 from .conftest import raw
 
-__version__ = "0.1.0"
+__version__ = "0.9.1"
 
 
 @pytest.mark.parametrize("text, expected", [

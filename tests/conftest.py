@@ -15,7 +15,7 @@ from invoiceflow.extract import ExtractionError, ExtractionResult
 from invoiceflow.models import ExtractedInvoice
 from invoiceflow.processor import Run
 
-__version__ = "0.1.0"
+__version__ = "0.9.1"
 
 REPO = Path(__file__).resolve().parent.parent
 TEMPLATE = REPO / "invoiceList.xlsx"

@@ -6,7 +6,7 @@ import re
 from datetime import date
 from decimal import Decimal, InvalidOperation
 
-__version__ = "0.1.0"
+__version__ = "0.9.1"
 
 
 class ParseError(ValueError):

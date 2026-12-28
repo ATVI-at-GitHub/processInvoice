@@ -1,8 +1,15 @@
 # Release notes
 
-## Unreleased (v0.1.0)
+## v0.9.1 – 2026-12-28
 
-First version of the invoice workflow, not yet tested on the Windows target system.
+### Changed
+- Version numbers aligned with the tag `v0.9.0`: from now on every commit raises the version (at least the last number), in `HISTORY.md` and in every file changed by that commit. `--version` shows the program version.
+- Cleanup of the project notes (`CLAUDE.md`): versioning rules updated, outdated branch note removed.
+
+## v0.9.0 – 2026-12-28
+
+First version of the invoice workflow (tag `v0.9.0`), not yet tested on the Windows target system.
+The files of this version still show the internal number 0.1.0.
 
 ### Added
 - `process_invoices.py` reads all invoices in `invoiceIN` (PDF, PNG, JPG, XML) and books them in `invoiceList.xlsx`.

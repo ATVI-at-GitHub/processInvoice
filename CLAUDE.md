@@ -4,7 +4,7 @@ A Python script reads invoices with a local AI model and adds them to `invoiceLi
 
 - `process.txt` is the specification and has priority. This file explains the environment, the workbook and the assumptions.
 - Points marked **DEFAULT** are not in `process.txt`. Use them, but keep them easy to change. Ask Peter before inventing other business rules.
-- Last updated 2026-12-28.
+- Last updated 2026-12-28 (version 0.9.1).
 
 ## Session start (Git)
 1. Run `git status`. If there are uncommitted changes (e.g. from a session where the user chose "do not commit"), report them and ask how to proceed before any other git action.
@@ -12,7 +12,6 @@ A Python script reads invoices with a local AI model and adds them to `invoiceLi
    `flatpak-spawn --host /home/peter/bin/bundle-sync.sh processInvoice from-host`
    If the import fails, stop and report the error; do not try to fix it.
 3. Before changing any file for a new task, create a branch `agent/<short-task-name>` from `main`. Continue an existing `agent/*` branch only for unfinished work on the same task.
-   **Note:** the work up to version 0.1.0 was built as a chain of `agent/*` branches (from `agent/claude-md-decisions` to `agent/ollama-warmup-retry`) and exported on 2026-12-28 at Peter's request, before 1.0.0. If the import shows that `main` does not contain `agent/ollama-warmup-retry` yet (not merged on the host), ask Peter before branching from `main`; otherwise branch from `main` as usual.
 
 ## End of every task that changes files
 Ask the user to choose one option and wait for the answer. Never commit or export without this choice.
@@ -20,14 +19,14 @@ Ask the user to choose one option and wait for the answer. Never commit or expor
 - b) **Commit, no export** – commit all changes on the `agent/*` branch with a short, descriptive message.
 - c) **Commit and export** – commit as in b), then run
   `flatpak-spawn --host /home/peter/bin/bundle-sync.sh processInvoice to-host`
-  and report the branch name and the exported commits. If the user calls the result a release, also suggest a tag name (`vX.Y.Z`, matching the version in the source files and `HISTORY.md`) for the user to create on the host after merging.
+  and report the branch name and the exported commits. Also suggest the tag name `vX.Y.Z` (the program version, as in `HISTORY.md`) for the user to create on the host after merging.
 
 ## Versions and release notes
-- Use semantic versioning `MAJOR.MINOR.PATCH` (**DEFAULT**): PATCH for bug fixes, MINOR for new features or changed behaviour that keeps the workbook and config compatible, MAJOR for changes that need Peter to adapt the workbook, config or folders. Start at `0.1.0`; `1.0.0` is the first version Peter accepts for real use on Windows.
-- Every Python source file contains the version number, for example `__version__ = "0.1.0"`. All files carry the same number and are updated together. A test checks that they match each other and the newest entry in `HISTORY.md`.
-- The script shows its version with `--version` and writes it at the start of every log.
+- Use semantic versioning `MAJOR.MINOR.PATCH` (**DEFAULT**): PATCH for bug fixes and small changes, MINOR for new features or changed behaviour that keeps the workbook and config compatible, MAJOR for changes that need Peter to adapt the workbook, config or folders. `1.0.0` is the first version Peter accepts for real use on Windows. Peter tagged the first merged state `v0.9.0`.
+- **Every commit gets a new version (Peter's rule):** raise at least PATCH. Write the new number into `HISTORY.md` and into every file changed by that commit; files not changed keep the version in which they were last changed. The program version is `__version__` in `invoiceflow/__init__.py`; raise it with every commit, even if that file has no other change. `--version` and every log show it.
+- Version lines: Python files `__version__ = "X.Y.Z"`; `.cmd` files `REM processInvoice <name> - version X.Y.Z`. A test checks that the program version is the newest `HISTORY.md` entry and that no file carries a newer one.
 - `HISTORY.md` holds the release notes, newest version first. Each version gets a heading `## vX.Y.Z – YYYY-MM-DD` and short entries for Peter, grouped as Added, Changed, Fixed (**DEFAULT**). Do not mention invoice contents or other personal data.
-- Collect changes not yet released under `## Unreleased (vX.Y.Z)`, naming the version that is being prepared; the source files already carry that number. When Peter calls a result a release, turn that section into the new version, update the version number in all source files, and suggest the tag `vX.Y.Z` with the same number.
+- When exporting (option c), suggest the tag `vX.Y.Z` with the program version for Peter to create on the host after merging.
 
 ## Git
 - **Setup:** this VM repository has no network remote. Its only remote, `host`, points to the bundle file from the Windows host. The private GitHub remote exists only on the host, where the user reviews, merges and pushes. Branch `main` belongs to the host; in this VM it only moves through the import.
@@ -231,4 +230,4 @@ invoice = Invoice.model_validate_json(response.message.content)
 
 ## Tests to include
 
-New supplier; supplier listed with empty value; only one of the two values known; two invoices from the same new supplier; second run after the values were filled in; duplicate invoice; invoice without a number (generated number, counter for a second invoice from the same supplier on the same date); file name already in `invoiceOUT`; unreadable invoice; interruption between saving and moving, with a printed and with a generated number; `1.234,56` parsing; credit note; backup rotation; cell formats of a new row; version numbers consistent across source files and `HISTORY.md`.
+New supplier; supplier listed with empty value; only one of the two values known; two invoices from the same new supplier; second run after the values were filled in; duplicate invoice; invoice without a number (generated number, counter for a second invoice from the same supplier on the same date); file name already in `invoiceOUT`; unreadable invoice; interruption between saving and moving, with a printed and with a generated number; `1.234,56` parsing; credit note; backup rotation; cell formats of a new row; program version equals the newest `HISTORY.md` entry and no file carries a newer version.

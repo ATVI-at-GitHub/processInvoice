@@ -15,7 +15,7 @@ from openpyxl.worksheet.worksheet import Worksheet
 
 from .suppliers import SupplierDirectory, normalize_name
 
-__version__ = "0.1.0"
+__version__ = "0.9.1"
 
 OVERVIEW = "overviewInvoices"
 PAYMENT = "paymentMethods"

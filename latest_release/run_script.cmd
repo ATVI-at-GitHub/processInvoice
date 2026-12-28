@@ -1,5 +1,5 @@
 @echo off
-REM processInvoice run - version 0.1.0
+REM processInvoice run - version 0.9.1
 REM Runs the whole invoice workflow. Double-click, or call from cmd with options:
 REM   run_script.cmd --dry-run                  show what would happen, change nothing
 REM   run_script.cmd --config config_test.toml  use the test folder

@@ -12,7 +12,7 @@ from invoiceflow.files import MoveError
 
 from .conftest import raw
 
-__version__ = "0.1.0"
+__version__ = "0.9.1"
 
 
 def known(env, name="Muster GmbH"):

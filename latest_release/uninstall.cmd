@@ -1,5 +1,5 @@
 @echo off
-REM processInvoice uninstall - version 0.1.0
+REM processInvoice uninstall - version 0.9.1
 REM Removes what setup.cmd installed: the Python environment .venv in this folder.
 REM Does not touch: invoices, invoiceList.xlsx, config.toml, the scripts, Python, Ollama, models.
 setlocal

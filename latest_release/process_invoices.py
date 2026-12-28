@@ -9,7 +9,7 @@ import sys
 
 from invoiceflow.cli import main
 
-__version__ = "0.1.0"
+__version__ = "0.9.1"
 
 if __name__ == "__main__":
     sys.exit(main())

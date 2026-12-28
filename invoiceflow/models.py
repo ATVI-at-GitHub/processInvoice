@@ -11,7 +11,7 @@ from pydantic import BaseModel, Field
 
 from .parsing import AmbiguousValue, ParseError, parse_amount, parse_currency, parse_date
 
-__version__ = "0.1.0"
+__version__ = "0.9.1"
 
 MAX_ITEM_LENGTH = 120
 

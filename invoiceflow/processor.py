@@ -17,7 +17,7 @@ from .suppliers import SupplierStatus, normalize_name
 from .workbook import (BOOKING, PAYMENT, InvoiceWorkbook, OverviewRow, WorkbookError,
                        backup_workbook, check_writable, excel_lock_file)
 
-__version__ = "0.1.0"
+__version__ = "0.9.1"
 
 
 MODEL_DOWN_MESSAGE = "Ollama or the graphics card is not working properly"

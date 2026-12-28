@@ -6,7 +6,7 @@ import tomllib
 from dataclasses import dataclass
 from pathlib import Path, PureWindowsPath
 
-__version__ = "0.1.0"
+__version__ = "0.9.1"
 
 DEFAULT_CONFIG_NAME = "config.toml"
 
