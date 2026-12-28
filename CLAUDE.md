@@ -101,6 +101,15 @@ D:\AI_local\readInvoice\
 
 Three sheets, headers in row 1, currently no data rows, formulas or Excel tables.
 
+`paymentMethods` column B (B2:B1048576) has a dropdown list (data validation, stop on other values) with the allowed Payment Methods; the input message explains them. openpyxl keeps this list when saving (a test checks it).
+
+| Payment Method | Meaning |
+|---|---|
+| `credit card` | paid by company card |
+| `reimbursement` | paid by employee |
+| `bank transfer` | paid by invoice through NBK |
+| `refund` | item has been returned |
+
 | Sheet | Columns, in order |
 |---|---|
 | `overviewInvoices` | Date, Item, Supplier, Amount, Currency, Payment Method, Booking Code, Invoice Number, File Name |

@@ -328,3 +328,13 @@ def test_ambiguous_amount_is_booked_with_warning(env, caplog):
     assert s.processed == ["a.pdf"]
     assert env.cells("overviewInvoices")["D2"].value == 1234
     assert "a.pdf: gross total '1.234' is ambiguous, read as 1234. Please check." in caplog.text
+
+
+def test_payment_method_dropdown_survives_saving(env):
+    env.add_invoice("a.pdf", raw(supplier="Neu AG"))
+    env.run()  # adds the supplier and saves the workbook
+    dvs = env.cells("paymentMethods").data_validations.dataValidation
+    assert len(dvs) == 1
+    assert dvs[0].type == "list"
+    assert dvs[0].formula1 == '"credit card,reimbursement,bank transfer,refund"'
+    assert str(dvs[0].sqref) == "B2:B1048576"

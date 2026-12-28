@@ -13,4 +13,5 @@ First version of the invoice workflow, not yet tested on the Windows target syst
 - Duplicate detection (same supplier and invoice number, or identical file in `invoiceOUT`).
 - Ambiguous amounts (`1.234`) and dates (`05/06/2026`) are booked with a warning; net + VAT is used to decide the amount where possible.
 - Safe writing: workbook backup per run (last 30 kept), save via temporary file, files copied and verified before removal, recovery after an interrupted run.
+- Template `invoiceList.xlsx`: dropdown list for Payment Method (credit card, reimbursement, bank transfer, refund).
 - Options `--check`, `--dry-run`, `--config` and `--version`; one log file per run in `logs` (last 30 kept).
