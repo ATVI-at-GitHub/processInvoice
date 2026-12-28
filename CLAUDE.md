@@ -1,0 +1,184 @@
+# Local invoice workflow: project context
+
+A Python script reads invoices with a local AI model and adds them to `invoiceList.xlsx`.
+
+- `process.txt` is the specification and has priority. This file explains the environment, the workbook and the assumptions.
+- Points marked **DEFAULT** are not in `process.txt`. Use them, but keep them easy to change. Ask Peter before inventing other business rules.
+- Last updated 2026-12-28.
+
+## Session start (Git)
+1. Run `git status`. If there are uncommitted changes (e.g. from a session where the user chose "do not commit"), report them and ask how to proceed before any other git action.
+2. Offer to import the current `main` and the tags from the host and wait for the user's confirmation. Never import without it:
+   `flatpak-spawn --host /home/peter/bin/bundle-sync.sh processInvoice from-host`
+   If the import fails, stop and report the error; do not try to fix it.
+3. Before changing any file for a new task, create a branch `agent/<short-task-name>` from `main`. Continue an existing `agent/*` branch only for unfinished work on the same task.
+
+## End of every task that changes files
+Ask the user to choose one option and wait for the answer. Never commit or export without this choice.
+- a) **Do not commit** – leave the changes uncommitted in the working tree.
+- b) **Commit, no export** – commit all changes on the `agent/*` branch with a short, descriptive message.
+- c) **Commit and export** – commit as in b), then run
+  `flatpak-spawn --host /home/peter/bin/bundle-sync.sh processInvoice to-host`
+  and report the branch name and the exported commits. If the user calls the result a release, also suggest a tag name (`vX.Y.Z`) for the user to create on the host after merging.
+
+## Git
+- **Setup:** this VM repository has no network remote. Its only remote, `host`, points to the bundle file from the Windows host. The private GitHub remote exists only on the host, where the user reviews, merges and pushes. Branch `main` belongs to the host; in this VM it only moves through the import.
+- **Commits** in this VM are authored as "Claude Code (agent)" (repository config; do not change it).
+- **Branches:** commit only on `agent/*` branches, never on `main`. Never rebase, amend or force-update commits that were already exported.
+- **Tags** are created by the user on the host and arrive with the import. They are read-only here: never create, move or delete tags in this VM.
+- **Never** add remotes, create bundles other than with `bundle-sync.sh`, edit `bundle-sync.sh`, or write anything else into `~/VMs_shared_Folder`.
+- **Confidential data:** real invoices and other personal data must never be committed. Keep them in folders listed in `.gitignore`; if a new data folder is needed, add it to `.gitignore` first.
+
+## Two separate machines (important)
+
+| | Development system | Target system |
+|---|---|---|
+| Used for | Claude Code, writing and testing code | Running the invoice workflow |
+| OS | Linux in a VM | Windows 11 Home 26H2, German |
+| Ollama, model, NVIDIA GPU | Assume not available | Available |
+| `D:\AI_local\readInvoice` | Does not exist | Real data location |
+| Real invoices | Must not be here | Yes |
+
+Consequences for the coding agent:
+
+- You cannot run the real workflow. Never claim that model calls, GPU use, Windows paths or Excel locking were tested. List what Peter has to verify on Windows.
+- Do not install Ollama or download models in the VM, and do not try to reach the Windows machine, unless Peter asks.
+- Put the Ollama call behind a small interface and use a fake in tests. All other logic must be testable on Linux with temporary folders.
+- Take the base folder from a config file. Default: `D:\AI_local\readInvoice`. Tests override it. Do not hard-code it elsewhere.
+- Use `pathlib` and only cross-platform code. No bash scripts or Linux-only packages in the deliverable.
+- Write commands for Peter in Windows cmd syntax.
+- Provide a `--check` option that tests the target system without changing anything: folders, workbook and sheets, workbook not locked, Ollama reachable, model installed.
+- Provide a `--dry-run` option that extracts and reports, but changes no file or workbook.
+- The transfer method from the VM to Windows is not defined. Deliver a self-contained folder with `requirements.txt` and short setup steps. Never overwrite the live `invoiceList.xlsx` with a copy from the VM.
+
+## Target system
+
+| Item | Value |
+|---|---|
+| GPU | NVIDIA GeForce RTX 5060 Ti, 16 GB VRAM, external box over Thunderbolt/USB4 |
+| NVIDIA driver | 621.47 |
+| Python | 3.14.7 |
+| AI runtime | Ollama, native on Windows, default endpoint `http://localhost:11434` |
+| Model | `gemma4:12b` (text and images), confirmed fully on the GPU |
+
+Not confirmed: Ollama version, laptop RAM, whether the Python packages are installed, extraction accuracy on real invoices.
+
+Expected packages: `ollama`, `pymupdf`, `pydantic`, `openpyxl`, `factur-x` (imported as `facturx`). Keep the code compatible with Python 3.14.
+
+## Files on the target system
+
+```
+D:\AI_local\readInvoice\
+  invoiceIN\          invoices to be processed
+  invoiceOUT\         processed invoices
+  invoiceList.xlsx    result workbook
+```
+
+## Workbook: invoiceList.xlsx
+
+Three sheets, headers in row 1, currently no data rows, formulas or Excel tables.
+
+| Sheet | Columns, in order |
+|---|---|
+| `overviewInvoices` | Date, Item, Supplier, Amount, Currency, Payment Method, Booking Code, Invoice Number, File Name |
+| `paymentMethods` | Supplier, Payment Method |
+| `bookingCodes` | Supplier, Booking Code |
+
+- Do not rename headers, and do not add, remove or reorder columns or sheets.
+- Amount is a real number, using the column's existing format (`#,##0.00\ _€`). Date is a real date shown as `DD.MM.YYYY`.
+- Write Booking Code exactly as entered, and Invoice Number as text. Preserve leading zeros.
+
+Meaning of the columns:
+
+- **Date:** invoice date
+- **Item:** short description of what was invoiced; one row per invoice, not per line item
+- **Supplier:** name as stored in the supplier sheets
+- **Amount:** gross total including VAT
+- **Currency:** ISO code, for example EUR
+- **Payment Method, Booking Code:** looked up in the supplier sheets, never determined by the AI model
+- **Invoice Number:** as printed on the invoice. If there is none, leave the cell empty, warn, and still process the invoice (**DEFAULT**)
+- **File Name:** final name of the file in `invoiceOUT`, including any suffix
+
+## Workflow
+
+For every invoice in `invoiceIN`, on each run:
+
+1. Extract date, item, supplier, amount, currency and invoice number.
+2. Look up the supplier in `paymentMethods` and in `bookingCodes`.
+3. **Both values known:** add one row to `overviewInvoices`, then move the file to `invoiceOUT`.
+4. **One or both values missing:**
+   - Add the supplier to each sheet where it is not listed yet, leaving the value cell empty.
+   - Warn separately for a missing Payment Method and a missing Booking Code, naming supplier and file.
+   - Leave the invoice in `invoiceIN` and add nothing to `overviewInvoices`.
+5. Peter fills in the missing values. The next run then processes the waiting invoices.
+
+Rules that follow from this:
+
+- A supplier that is listed with an empty value still counts as unknown. Warn again, but do not add a second row.
+- Several invoices from the same new supplier create only one row per sheet.
+- Payment Method and Booking Code are both required.
+- Move files safely: copy, verify, then remove from `invoiceIN`.
+- Never overwrite a file in `invoiceOUT`. Add a suffix if the name exists.
+
+Supplier matching:
+
+- Compare names ignoring case and repeated spaces.
+- If a name is only similar to a known supplier (`Muster GmbH` and `Muster GmbH & Co. KG`), do not match automatically. Treat it as new and mention the similar name in the warning.
+
+Failures:
+
+- If a required value is missing, unreadable or implausible, leave the invoice in `invoiceIN`, add no row, and warn. Never guess.
+- If the supplier name itself is unreadable, do not add it to the supplier sheets.
+- One failing invoice must not stop the others.
+- End each run with a summary: processed, waiting for supplier data, failed.
+
+Duplicates (**DEFAULT**):
+
+- An invoice is a duplicate if its supplier and invoice number are already in `overviewInvoices`, or if an identical file (same hash) is already in `invoiceOUT`.
+- For a duplicate, warn, add no row, and leave the file in `invoiceIN`.
+
+## Writing safely
+
+- Before a run changes anything, check that the workbook can be written. If it is open in Excel, stop with a clear message.
+- Back up the workbook once per run. Save to a temporary file, then replace the original.
+- Order per invoice: decide the final file name, save the row, then move the file.
+- If a run was interrupted after saving, the row exists but the file it names is missing from `invoiceOUT`. The next run must then finish the move, not report a duplicate or add a second row.
+
+## Reading invoices
+
+- Support PDF, PNG, JPG and XML. Report other file types and leave them in place.
+- E-invoices: read ZUGFeRD/Factur-X XML embedded in PDFs, and XRechnung XML (UBL and CII), directly without AI.
+- PDFs with a text layer: give the extracted text to the model, plus the page image where layout matters.
+- Scans and photos: render at about 200 dpi and send the image to the model.
+- Invoices can have several pages, several VAT rates, or negative totals (credit notes).
+- Expect German formats (`1.234,56`, `31.12.2026`) and sometimes English ones. Use `Decimal` for calculations.
+- Also extract net and VAT to check net + VAT = gross. They are not written to the workbook.
+
+## Calling Ollama
+
+- Keep model name, endpoint, context size and timeout in the config, because other models may be compared later.
+- Set `num_ctx` explicitly (start at 16384). The observed default of 4096 is tight for page images.
+- Use `think=False`, temperature 0, and one invoice at a time.
+- Pass a JSON schema through `format` and validate with Pydantic. Valid JSON does not mean correct values.
+- The first call is slower because the model has to load.
+
+```python
+response = ollama.chat(
+    model=cfg.model,
+    messages=[{"role": "user", "content": prompt, "images": [png_bytes]}],
+    format=Invoice.model_json_schema(),
+    think=False,
+    options={"temperature": 0, "num_ctx": 16384},
+)
+invoice = Invoice.model_validate_json(response.message.content)
+```
+
+## Privacy
+
+- The finished script must run fully locally: no cloud APIs, no telemetry.
+- Develop only with synthetic invoices, generated in the VM. Do not ask Peter to copy real ones there.
+- Logs may contain file name, supplier and error type, but not full invoice text.
+
+## Tests to include
+
+New supplier; supplier listed with empty value; only one of the two values known; two invoices from the same new supplier; second run after the values were filled in; duplicate invoice; invoice without a number; file name already in `invoiceOUT`; unreadable invoice; interruption between saving and moving; `1.234,56` parsing; credit note.

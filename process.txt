@@ -1,0 +1,35 @@
+- task: write a python script to implement a local AI workflow for processing invoices
+
+- to be processed invoices are copied to folder D:\AI_local\readInvoice\invoiceIN
+
+- when the python script is executed all invoices stored in D:\AI_local\readInvoice\invoiceIN shall be processed
+
+- all processed invoices shall be moved to D:\AI_local\readInvoice\invoiceOUT (they shall not remain in invoiceIN)
+
+- invoices when processed shall lead to a new entry in the first sheet of invoiceList.xlsx (located in D:\AI_local\readInvoice)
+
+- the first sheet of invoiceList.xlsx is named overviewInvoices, the second sheet is named paymentMethods, the third sheet is named bookingCodes
+
+- the Payment Method is Supplier-specific - the list of Payment Methods is to be extended over time
+
+- the algorithm shall issue a warning when there is a new Supplier for which it doesn't know the Payment Method
+
+- Invoices of new Suppliers shall remain in invoiceIN and no entry in overviewInvoices shall be created as long as the Payment Method for a Supplier is unknown
+
+- when there is a new Supplier an entry shall be created in paymentMethods for this Supplier - the Payment Method is then to be provided by the human user
+
+- the Booking Code is Supplier-specific - the list of Booking Codes is to be extended over time
+
+- the algorithm shall issue a warning when there is a new Supplier for which it doesn't know the Booking Code
+
+- Invoices of new Suppliers shall remain in invoiceIN and no entry in overviewInvoices shall be created as long as the Booking Code for a Supplier is unknown
+
+- when there is a new Supplier an entry shall be created in bookingCodes for this Supplier - the Booking Code is then to be provided by the human user
+
+- the columns of overviewInvoices are: Date, Item, Supplier, Amount, Currency, Payment Method, Booking Code, Invoice Number, File Name
+
+- each invoice leads to exactly one row: Date is the invoice date, Item is a short description of what was invoiced, Amount is the gross total including VAT, File Name is the name of the file in invoiceOUT
+
+- invoices that cannot be read reliably shall remain in invoiceIN, no entry in overviewInvoices shall be created and a warning shall be issued
+
+- similar but not identical Supplier names shall be treated as different Suppliers, the warning shall mention the similar name
