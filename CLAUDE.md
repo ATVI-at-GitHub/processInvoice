@@ -19,7 +19,14 @@ Ask the user to choose one option and wait for the answer. Never commit or expor
 - b) **Commit, no export** – commit all changes on the `agent/*` branch with a short, descriptive message.
 - c) **Commit and export** – commit as in b), then run
   `flatpak-spawn --host /home/peter/bin/bundle-sync.sh processInvoice to-host`
-  and report the branch name and the exported commits. If the user calls the result a release, also suggest a tag name (`vX.Y.Z`) for the user to create on the host after merging.
+  and report the branch name and the exported commits. If the user calls the result a release, also suggest a tag name (`vX.Y.Z`, matching the version in the source files and `HISTORY.md`) for the user to create on the host after merging.
+
+## Versions and release notes
+- Use semantic versioning `MAJOR.MINOR.PATCH` (**DEFAULT**): PATCH for bug fixes, MINOR for new features or changed behaviour that keeps the workbook and config compatible, MAJOR for changes that need Peter to adapt the workbook, config or folders. Start at `0.1.0`; `1.0.0` is the first version Peter accepts for real use on Windows.
+- Every Python source file contains the version number, for example `__version__ = "0.1.0"`. All files carry the same number and are updated together. A test checks that they match each other and the newest entry in `HISTORY.md`.
+- The script shows its version with `--version` and writes it at the start of every log.
+- `HISTORY.md` holds the release notes, newest version first. Each version gets a heading `## vX.Y.Z – YYYY-MM-DD` and short entries for Peter, grouped as Added, Changed, Fixed (**DEFAULT**). Do not mention invoice contents or other personal data.
+- Collect changes not yet released under `## Unreleased`. When Peter calls a result a release, turn that section into the new version, update the version number in all source files, and suggest the tag `vX.Y.Z` with the same number.
 
 ## Git
 - **Setup:** this VM repository has no network remote. Its only remote, `host`, points to the bundle file from the Windows host. The private GitHub remote exists only on the host, where the user reviews, merges and pushes. Branch `main` belongs to the host; in this VM it only moves through the import.
@@ -44,7 +51,7 @@ Consequences for the coding agent:
 - You cannot run the real workflow. Never claim that model calls, GPU use, Windows paths or Excel locking were tested. List what Peter has to verify on Windows.
 - Do not install Ollama or download models in the VM, and do not try to reach the Windows machine, unless Peter asks.
 - Put the Ollama call behind a small interface and use a fake in tests. All other logic must be testable on Linux with temporary folders.
-- Take the base folder from a config file. Default: `D:\AI_local\readInvoice`. Tests override it. Do not hard-code it elsewhere.
+- Take the base folder from the config file `config.toml` next to the script, read with the built-in `tomllib` (**DEFAULT**). A `--config` option selects another file. Default base folder: `D:\AI_local\readInvoice`. Tests override it. Do not hard-code it elsewhere.
 - Use `pathlib` and only cross-platform code. No bash scripts or Linux-only packages in the deliverable.
 - Write commands for Peter in Windows cmd syntax.
 - Provide a `--check` option that tests the target system without changing anything: folders, workbook and sheets, workbook not locked, Ollama reachable, model installed.
@@ -72,6 +79,8 @@ D:\AI_local\readInvoice\
   invoiceIN\          invoices to be processed
   invoiceOUT\         processed invoices
   invoiceList.xlsx    result workbook
+  backup\             workbook backups (created by the script)
+  logs\               run logs (created by the script)
 ```
 
 ## Workbook: invoiceList.xlsx
@@ -85,8 +94,9 @@ Three sheets, headers in row 1, currently no data rows, formulas or Excel tables
 | `bookingCodes` | Supplier, Booking Code |
 
 - Do not rename headers, and do not add, remove or reorder columns or sheets.
-- Amount is a real number, using the column's existing format (`#,##0.00\ _€`). Date is a real date shown as `DD.MM.YYYY`.
-- Write Booking Code exactly as entered, and Invoice Number as text. Preserve leading zeros.
+- Amount is a real number with the format `#,##0.00\ _€`. Date is a real date with the format `DD.MM.YYYY`.
+- Write Booking Code exactly as entered, and Invoice Number as text (format `@`). Preserve leading zeros.
+- Set these formats on every new cell. Column D has no column format (only header D1 has the Amount format), column A has none, and openpyxl does not apply column H's existing Text style to new cells.
 
 Meaning of the columns:
 
@@ -96,7 +106,7 @@ Meaning of the columns:
 - **Amount:** gross total including VAT
 - **Currency:** ISO code, for example EUR
 - **Payment Method, Booking Code:** looked up in the supplier sheets, never determined by the AI model
-- **Invoice Number:** as printed on the invoice. If there is none, leave the cell empty, warn, and still process the invoice (**DEFAULT**)
+- **Invoice Number:** as printed on the invoice. If there is none, generate one (see below), warn, and process the invoice normally (**DEFAULT**)
 - **File Name:** final name of the file in `invoiceOUT`, including any suffix
 
 ## Workflow
@@ -132,17 +142,28 @@ Failures:
 - One failing invoice must not stop the others.
 - End each run with a summary: processed, waiting for supplier data, failed.
 
+Invoices without a number (**DEFAULT**):
+
+- Generate `<Supplier>-<YYYY-MM-DD>-<counter>`, for example `Muster GmbH-2026-12-31-1`. Supplier is the name as stored in the supplier sheets, the date is the invoice date.
+- The counter always appears and starts at 1. Use the highest existing counter for this supplier and date in `overviewInvoices` plus 1.
+- Warn, naming the file and the generated number, so Peter can check it. Then process the invoice like any other, including the duplicate check and the move.
+- A generated number is only assigned when the row is booked. Waiting or failed invoices get no number yet.
+
 Duplicates (**DEFAULT**):
 
 - An invoice is a duplicate if its supplier and invoice number are already in `overviewInvoices`, or if an identical file (same hash) is already in `invoiceOUT`.
-- For a duplicate, warn, add no row, and leave the file in `invoiceIN`.
+- For a duplicate, warn, add no row, and leave the file in `invoiceIN`. The warning repeats on every run until Peter removes the file.
+- Failed invoices also stay in `invoiceIN` and are warned about on every run (as `process.txt` requires).
 
 ## Writing safely
 
 - Before a run changes anything, check that the workbook can be written. If it is open in Excel, stop with a clear message.
-- Back up the workbook once per run. Save to a temporary file, then replace the original.
+- Back up the workbook once per run, right before its first change, to `backup\invoiceList_YYYY-MM-DD_HH-MM-SS.xlsx`. Keep the last 30 backups and delete older ones (**DEFAULT**, folder and number in the config). No backup for runs that change nothing, `--dry-run` or `--check`.
+- Save to a temporary file, then replace the original.
 - Order per invoice: decide the final file name, save the row, then move the file.
-- If a run was interrupted after saving, the row exists but the file it names is missing from `invoiceOUT`. The next run must then finish the move, not report a duplicate or add a second row.
+- If a run was interrupted unexpectedly (crash, power loss, window closed) after saving, the row exists but the file it names is missing from `invoiceOUT`. The next run must then finish the move, not report a duplicate or add a second row. Recognise the row:
+  - with a printed invoice number: same supplier and invoice number;
+  - with a generated number (**DEFAULT**): before assigning a new counter, look for a row with the same supplier and date whose File Name is missing from `invoiceOUT`, and whose File Name without suffix equals the file's name and whose amount matches. If found, reuse that row and finish the move.
 
 ## Reading invoices
 
@@ -178,7 +199,8 @@ invoice = Invoice.model_validate_json(response.message.content)
 - The finished script must run fully locally: no cloud APIs, no telemetry.
 - Develop only with synthetic invoices, generated in the VM. Do not ask Peter to copy real ones there.
 - Logs may contain file name, supplier and error type, but not full invoice text.
+- Write one log file per run to `logs\run_YYYY-MM-DD_HH-MM-SS.log` and show the same messages on screen. Keep the last 30 log files (**DEFAULT**, folder and number in the config).
 
 ## Tests to include
 
-New supplier; supplier listed with empty value; only one of the two values known; two invoices from the same new supplier; second run after the values were filled in; duplicate invoice; invoice without a number; file name already in `invoiceOUT`; unreadable invoice; interruption between saving and moving; `1.234,56` parsing; credit note.
+New supplier; supplier listed with empty value; only one of the two values known; two invoices from the same new supplier; second run after the values were filled in; duplicate invoice; invoice without a number (generated number, counter for a second invoice from the same supplier on the same date); file name already in `invoiceOUT`; unreadable invoice; interruption between saving and moving, with a printed and with a generated number; `1.234,56` parsing; credit note; backup rotation; cell formats of a new row; version numbers consistent across source files and `HISTORY.md`.
