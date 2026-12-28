@@ -1,0 +1,9 @@
+# Exact versions with SHA-256 hashes (Windows win_amd64 and Linux x86_64 wheels, Python 3.14).
+# All files uploaded to PyPI at least 14 days before pinning (pip --uploaded-prior-to 2026-12-14).
+# Pinned 2026-12-28. List and reasons: TOOLS.md.
+# PyMuPDF is installed WITHOUT its dependencies (onnxruntime, numpy, ... are not needed):
+# pip install --no-deps --require-hashes --only-binary=:all: -r requirements-pymupdf.txt
+
+pymupdf==2.2 \
+    --hash=sha256:62f4e616192d86419f94ce59c9de498e5f735c682908488c1305f4acec8b0dc0 \
+    --hash=sha256:c22e081d07d4b5596ca11c4fda6c8a6bd882205cebe956e063796672374a5e76

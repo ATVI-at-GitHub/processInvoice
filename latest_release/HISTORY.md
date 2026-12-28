@@ -15,4 +15,5 @@ First version of the invoice workflow, not yet tested on the Windows target syst
 - Safe writing: workbook backup per run (last 30 kept), save via temporary file, files copied and verified before removal, recovery after an interrupted run.
 - Template `invoiceList.xlsx`: dropdown list for Payment Method (credit card, reimbursement, bank transfer, refund).
 - `setup.cmd` (install and check, once per version) and `run_script.cmd` (run the workflow) for Windows.
+- All packages pinned to exact versions with hashes; PyMuPDF installed without its unused dependencies.
 - Options `--check`, `--dry-run`, `--config` and `--version`; one log file per run in `logs` (last 30 kept).

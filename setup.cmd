@@ -19,14 +19,25 @@ if not defined PY (
 echo Using:
 %PY% --version
 
-if not exist ".venv\Scripts\python.exe" (
-    echo Creating the Python environment in .venv ...
-    %PY% -m venv .venv
-    if errorlevel 1 goto :fail
+REM A fresh environment for every version, so no old packages are left over.
+if exist ".venv" (
+    echo Removing the old Python environment .venv ...
+    rmdir /s /q ".venv"
+    if exist ".venv" (
+        echo ERROR: .venv could not be removed. Is the tool still running?
+        goto :fail
+    )
 )
+echo Creating the Python environment in .venv ...
+%PY% -m venv .venv
+if errorlevel 1 goto :fail
 
+REM Exact versions, verified by SHA-256 hashes (see TOOLS.md).
 echo Installing packages ...
-".venv\Scripts\python.exe" -m pip install --disable-pip-version-check -r requirements.txt
+".venv\Scripts\python.exe" -m pip install --disable-pip-version-check --require-hashes --only-binary=:all: -r requirements.txt
+if errorlevel 1 goto :fail
+REM PyMuPDF without its optional dependencies (onnxruntime, numpy, ...), which this tool does not use.
+".venv\Scripts\python.exe" -m pip install --disable-pip-version-check --no-deps --require-hashes --only-binary=:all: -r requirements-pymupdf.txt
 if errorlevel 1 goto :fail
 
 echo.

@@ -50,8 +50,11 @@ D:\AI_local\readInvoice\
 
 ```sh
 python3 -m venv .venv
-.venv/bin/python -m pip install -r requirements-dev.txt
+.venv/bin/python -m pip install --require-hashes --only-binary=:all: -r requirements.txt -r requirements-dev.txt
+.venv/bin/python -m pip install --no-deps --require-hashes --only-binary=:all: -r requirements-pymupdf.txt
 .venv/bin/python -m pytest
 ```
+
+All packages are pinned with hashes; see `TOOLS.md`.
 
 Tests use synthetic data and a fake model only. Release notes: `HISTORY.md`.

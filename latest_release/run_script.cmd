@@ -10,6 +10,8 @@ if not exist ".venv\Scripts\python.exe" (
     pause
     exit /b 2
 )
+REM Safeguard: ONNX Runtime telemetry off (ONNX Runtime is not installed, see TOOLS.md).
+set "ORT_DISABLE_TELEMETRY=1"
 ".venv\Scripts\python.exe" process_invoices.py %*
 set "RC=%ERRORLEVEL%"
 echo.

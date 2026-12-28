@@ -71,7 +71,7 @@ Consequences for the coding agent:
 
 Not confirmed: Ollama version, laptop RAM, whether the Python packages are installed, extraction accuracy on real invoices.
 
-Packages: `ollama`, `pymupdf`, `pydantic`, `openpyxl` (see `requirements.txt`). `TOOLS.md` lists every tool and package (including indirect dependencies, with versions); update it whenever `requirements.txt` or the required external tools change. The XML embedded in ZUGFeRD/Factur-X PDFs is read with PyMuPDF, so `factur-x` (and its dependency `lxml`) is not needed. Keep the code compatible with Python 3.14.
+Packages: `ollama`, `pydantic`, `openpyxl` (`requirements.txt`) and `pymupdf` (`requirements-pymupdf.txt`). `TOOLS.md` lists every tool and package (including indirect dependencies, with versions); update it whenever `requirements.txt` or the required external tools change. All packages, including indirect ones, are pinned to exact versions with SHA-256 hashes for Windows and Linux wheels and installed with `--require-hashes --only-binary=:all:`. Only use versions uploaded at least 14 days before pinning (`pip --uploaded-prior-to`). PyMuPDF is in `requirements-pymupdf.txt` and installed with `--no-deps`; its declared dependencies (onnxruntime, numpy, ...) are not needed. `setup.cmd` recreates `.venv` for every version; `run_script.cmd` sets `ORT_DISABLE_TELEMETRY=1`. The XML embedded in ZUGFeRD/Factur-X PDFs is read with PyMuPDF, so `factur-x` (and its dependency `lxml`) is not needed. Keep the code compatible with Python 3.14.
 
 ## Code layout
 
