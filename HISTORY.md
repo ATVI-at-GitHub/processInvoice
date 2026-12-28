@@ -1,0 +1,16 @@
+# Release notes
+
+## Unreleased (v0.1.0)
+
+First version of the invoice workflow, not yet tested on the Windows target system.
+
+### Added
+- `process_invoices.py` reads all invoices in `invoiceIN` (PDF, PNG, JPG, XML) and books them in `invoiceList.xlsx`.
+- E-invoices (ZUGFeRD/Factur-X PDFs, XRechnung UBL and CII) are read directly, without AI.
+- Other invoices are read by the local Ollama model; amounts and dates are checked in Python (net + VAT = gross).
+- Payment Method and Booking Code are taken from the supplier sheets; new suppliers are added there and their invoices wait.
+- Invoices without a number get a generated number `<Supplier>-<YYYY-MM-DD>-<counter>`.
+- Duplicate detection (same supplier and invoice number, or identical file in `invoiceOUT`).
+- Ambiguous amounts (`1.234`) and dates (`05/06/2026`) are booked with a warning; net + VAT is used to decide the amount where possible.
+- Safe writing: workbook backup per run (last 30 kept), save via temporary file, files copied and verified before removal, recovery after an interrupted run.
+- Options `--check`, `--dry-run`, `--config` and `--version`; one log file per run in `logs` (last 30 kept).

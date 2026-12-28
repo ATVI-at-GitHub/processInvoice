@@ -12,6 +12,7 @@ A Python script reads invoices with a local AI model and adds them to `invoiceLi
    `flatpak-spawn --host /home/peter/bin/bundle-sync.sh processInvoice from-host`
    If the import fails, stop and report the error; do not try to fix it.
 3. Before changing any file for a new task, create a branch `agent/<short-task-name>` from `main`. Continue an existing `agent/*` branch only for unfinished work on the same task.
+   **Exception until version 1.0.0:** nothing is exported before 1.0.0, so `main` does not contain the work so far. Create new `agent/*` branches from the newest `agent/*` branch of this line of work (it started with `agent/claude-md-decisions`), not from `main`. The first export happens when 1.0.0 is reached.
 
 ## End of every task that changes files
 Ask the user to choose one option and wait for the answer. Never commit or export without this choice.
@@ -26,7 +27,7 @@ Ask the user to choose one option and wait for the answer. Never commit or expor
 - Every Python source file contains the version number, for example `__version__ = "0.1.0"`. All files carry the same number and are updated together. A test checks that they match each other and the newest entry in `HISTORY.md`.
 - The script shows its version with `--version` and writes it at the start of every log.
 - `HISTORY.md` holds the release notes, newest version first. Each version gets a heading `## vX.Y.Z – YYYY-MM-DD` and short entries for Peter, grouped as Added, Changed, Fixed (**DEFAULT**). Do not mention invoice contents or other personal data.
-- Collect changes not yet released under `## Unreleased`. When Peter calls a result a release, turn that section into the new version, update the version number in all source files, and suggest the tag `vX.Y.Z` with the same number.
+- Collect changes not yet released under `## Unreleased (vX.Y.Z)`, naming the version that is being prepared; the source files already carry that number. When Peter calls a result a release, turn that section into the new version, update the version number in all source files, and suggest the tag `vX.Y.Z` with the same number.
 
 ## Git
 - **Setup:** this VM repository has no network remote. Its only remote, `host`, points to the bundle file from the Windows host. The private GitHub remote exists only on the host, where the user reviews, merges and pushes. Branch `main` belongs to the host; in this VM it only moves through the import.
@@ -70,7 +71,20 @@ Consequences for the coding agent:
 
 Not confirmed: Ollama version, laptop RAM, whether the Python packages are installed, extraction accuracy on real invoices.
 
-Expected packages: `ollama`, `pymupdf`, `pydantic`, `openpyxl`, `factur-x` (imported as `facturx`). Keep the code compatible with Python 3.14.
+Packages: `ollama`, `pymupdf`, `pydantic`, `openpyxl` (see `requirements.txt`). The XML embedded in ZUGFeRD/Factur-X PDFs is read with PyMuPDF, so `factur-x` (and its dependency `lxml`) is not needed. Keep the code compatible with Python 3.14.
+
+## Code layout
+
+- `process_invoices.py`: entry point; `config.toml`: settings.
+- `invoiceflow/`: `cli` (options, logging, `--check`), `processor` (workflow per run), `extract` (file reading, model interface, `OllamaModel`), `einvoice` (UBL/CII XML), `models` (extracted data and plausibility checks), `parsing` (amounts, dates, currency), `suppliers` (matching), `workbook` (Excel access, backup), `files` (safe move, hashes, suffixes).
+- `tests/`: pytest with synthetic data and fake models; run `.venv/bin/python -m pytest`.
+
+Plausibility rules chosen in the code (**DEFAULT**, settings in `config.toml` where noted):
+- Net and VAT are optional (confirmed by Peter): if both are read, net + VAT must equal gross within `amount_tolerance`; if not, warn and continue (`require_net_and_vat = false`).
+- An invoice date in the future, or older than `max_invoice_age_years`, is implausible. A gross total of zero is implausible.
+- Ambiguous values lead to a warning, not a failure (Peter's decision). Reading used: `1.234` / `1,234` (one separator, three digits after it) as 1234, unless only the other reading makes net + VAT = gross; slash dates like `05/06/2026` day first, unless only month first gives a plausible date. The warning names the file, the printed value and the reading used.
+- Similar supplier names: one name starts with all words of the other, or a text similarity of at least 0.8.
+- Credit notes: AI flag `is_credit_note`, or e-invoice type codes 381, 261, 396, 532, or UBL `CreditNote`; amounts are booked negative.
 
 ## Files on the target system
 
@@ -137,10 +151,10 @@ Supplier matching:
 
 Failures:
 
-- If a required value is missing, unreadable or implausible, leave the invoice in `invoiceIN`, add no row, and warn. Never guess.
+- If a required value is missing, unreadable or implausible, leave the invoice in `invoiceIN`, add no row, and warn. Never guess. Exception: ambiguous values (see the plausibility rules under Code layout) are read with a warning.
 - If the supplier name itself is unreadable, do not add it to the supplier sheets.
 - One failing invoice must not stop the others.
-- End each run with a summary: processed, waiting for supplier data, failed.
+- End each run with a summary: processed, waiting for supplier data, duplicates, failed (duplicates count confirmed by Peter).
 
 Invoices without a number (**DEFAULT**):
 
