@@ -5,9 +5,11 @@ Everything runs locally; no cloud services are used.
 
 ## Setup on Windows (once)
 
-Copy this folder to the Windows machine, for example to `D:\AI_local\processInvoice`
-(the program folder, separate from the data folder `D:\AI_local\readInvoice`).
-Do **not** copy `invoiceList.xlsx` from this folder over the live workbook.
+Copy the **contents of `latest_release`** to the Windows machine, for example to
+`D:\AI_local\processInvoice` (the program folder, separate from the data folder
+`D:\AI_local\readInvoice`). For an update, copy the files again; keep your own `config.toml`
+if you changed it, and compare it with the new one. Never copy a workbook over the live
+`invoiceList.xlsx`.
 
 In `cmd`:
 

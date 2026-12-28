@@ -1,0 +1,29 @@
+# Configuration for process_invoices.py
+# Relative paths below are taken relative to base_folder.
+# Windows paths: use single quotes, e.g. 'D:\AI_local\readInvoice'.
+
+[paths]
+base_folder = 'D:\AI_local\readInvoice'
+invoice_in = "invoiceIN"
+invoice_out = "invoiceOUT"
+workbook = "invoiceList.xlsx"
+backup_folder = "backup"
+log_folder = "logs"
+
+[retention]
+keep_backups = 30      # number of workbook backups to keep
+keep_logs = 30         # number of run logs to keep
+
+[ollama]
+endpoint = "http://localhost:11434"
+model = "gemma4:12b"
+num_ctx = 16384        # context size; the Ollama default of 4096 is too small for page images
+timeout_seconds = 300  # per invoice; the first call is slower because the model loads
+render_dpi = 200       # resolution for page images sent to the model
+max_page_images = 3    # pages sent as images; for longer invoices: first pages + last page
+max_text_chars = 20000 # text layer sent to the model is cut after this many characters
+
+[checks]
+amount_tolerance = "0.02"     # allowed difference for net + VAT = gross
+require_net_and_vat = false   # true: fail if net or VAT cannot be read (no plausibility check possible)
+max_invoice_age_years = 10    # older invoice dates count as implausible

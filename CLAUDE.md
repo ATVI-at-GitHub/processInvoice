@@ -57,7 +57,7 @@ Consequences for the coding agent:
 - Write commands for Peter in Windows cmd syntax.
 - Provide a `--check` option that tests the target system without changing anything: folders, workbook and sheets, workbook not locked, Ollama reachable, model installed.
 - Provide a `--dry-run` option that extracts and reports, but changes no file or workbook.
-- The transfer method from the VM to Windows is not defined. Deliver a self-contained folder with `requirements.txt` and short setup steps. Never overwrite the live `invoiceList.xlsx` with a copy from the VM.
+- Peter copies the files to Windows by hand. `latest_release/` always holds exactly the files needed to run the tool there: `process_invoices.py`, `config.toml`, `requirements.txt`, `README.md`, `HISTORY.md` and `invoiceflow/*.py` (no tests, no workbook). After every change to these files, and for every new version, run `.venv/bin/python tools/make_release.py` and commit the result; a test fails if the folder is out of date. Never edit files in `latest_release/` directly. Never overwrite the live `invoiceList.xlsx` with a copy from the VM.
 
 ## Target system
 

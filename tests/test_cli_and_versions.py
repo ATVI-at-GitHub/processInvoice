@@ -19,7 +19,8 @@ HISTORY_HEADING = re.compile(r"^## (?:v(\d+\.\d+\.\d+) – \d{4}-\d{2}-\d{2}|Unr
 
 
 def source_files() -> list[Path]:
-    return sorted(p for p in REPO.rglob("*.py") if ".venv" not in p.parts and "__pycache__" not in p.parts)
+    skip = {".venv", "__pycache__", "latest_release"}  # latest_release is checked by its own test
+    return sorted(p for p in REPO.rglob("*.py") if not skip & set(p.relative_to(REPO).parts))
 
 
 def test_every_source_file_has_the_same_version_as_history():
@@ -89,3 +90,20 @@ def test_normal_run_writes_log_file_and_rotates(env, monkeypatch):
     assert len(remaining) == 30
     newest = remaining[-1]
     assert "process_invoices 0.1.0" in (logs / newest).read_text(encoding="utf-8")
+
+
+def test_latest_release_folder_is_up_to_date():
+    """latest_release/ must hold exactly the current runtime files (run tools/make_release.py)."""
+    import sys
+
+    sys.path.insert(0, str(REPO / "tools"))
+    try:
+        from make_release import RELEASE, release_files
+    finally:
+        sys.path.pop(0)
+    expected = {rel.as_posix() for rel in release_files()}
+    present = {p.relative_to(RELEASE).as_posix() for p in RELEASE.rglob("*")
+               if p.is_file() and "__pycache__" not in p.parts}
+    assert present == expected, "latest_release/ is out of date: run python tools/make_release.py"
+    for rel in expected:
+        assert (RELEASE / rel).read_bytes() == (REPO / rel).read_bytes(), f"{rel} differs: run python tools/make_release.py"

@@ -1,0 +1,4 @@
+ollama>=0.6
+pymupdf>=1.26
+pydantic>=2.12
+openpyxl>=3.1
