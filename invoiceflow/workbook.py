@@ -22,12 +22,15 @@ PAYMENT = "paymentMethods"
 BOOKING = "bookingCodes"
 
 HEADERS = {
-    OVERVIEW: ["Date", "Item", "Supplier", "Amount", "Currency", "Payment Method",
-               "Booking Code", "Invoice Number", "File Name"],
+    OVERVIEW: ["File Name", "Date", "Supplier", "Item", "Invoice Number", "Amount",
+               "Currency", "Payment Method", "Booking Code"],
     PAYMENT: ["Supplier", "Payment Method"],
     BOOKING: ["Supplier", "Booking Code"],
 }
 SHEET_ORDER = [OVERVIEW, PAYMENT, BOOKING]
+# Column number (1-based) of each overview header; the order is defined only in HEADERS.
+COL = {name: i for i, name in enumerate(HEADERS[OVERVIEW], start=1)}
+N_COLS = len(HEADERS[OVERVIEW])
 
 DATE_FORMAT = "DD.MM.YYYY"
 AMOUNT_FORMAT = "#,##0.00\\ _€"
@@ -175,17 +178,17 @@ class InvoiceWorkbook:
     def overview_rows(self) -> list[OverviewRow]:
         rows = []
         ws = self.overview
-        for r in range(2, last_used_row(ws, 9) + 1):
-            values = [ws.cell(r, c).value for c in range(1, 10)]
-            if all(v in (None, "") for v in values):
+        for r in range(2, last_used_row(ws, N_COLS) + 1):
+            values = {name: ws.cell(r, c).value for name, c in COL.items()}
+            if all(v in (None, "") for v in values.values()):
                 continue
             rows.append(OverviewRow(
                 row=r,
-                invoice_date=_cell_date(values[0]),
-                supplier=_cell_text(values[2]),
-                amount=_cell_amount(values[3]),
-                invoice_number=_cell_text(values[7]),
-                file_name=_cell_text(values[8]),
+                invoice_date=_cell_date(values["Date"]),
+                supplier=_cell_text(values["Supplier"]),
+                amount=_cell_amount(values["Amount"]),
+                invoice_number=_cell_text(values["Invoice Number"]),
+                file_name=_cell_text(values["File Name"]),
             ))
         return rows
 
@@ -193,20 +196,16 @@ class InvoiceWorkbook:
                          currency: str, payment_method, booking_code, booking_code_format: str,
                          invoice_number: str, file_name: str) -> int:
         ws = self.overview
-        r = last_used_row(ws, 9) + 1
-        c = ws.cell(r, 1, invoice_date)
-        c.number_format = DATE_FORMAT
-        set_text(ws, r, 2, item)
-        set_text(ws, r, 3, supplier)
-        c = ws.cell(r, 4, amount)
-        c.number_format = AMOUNT_FORMAT
-        set_text(ws, r, 5, currency)
-        ws.cell(r, 6, payment_method)
-        c = ws.cell(r, 7, booking_code)
-        c.number_format = booking_code_format
-        c = set_text(ws, r, 8, invoice_number)
-        c.number_format = TEXT_FORMAT
-        set_text(ws, r, 9, file_name)
+        r = last_used_row(ws, N_COLS) + 1
+        set_text(ws, r, COL["File Name"], file_name)
+        ws.cell(r, COL["Date"], invoice_date).number_format = DATE_FORMAT
+        set_text(ws, r, COL["Supplier"], supplier)
+        set_text(ws, r, COL["Item"], item)
+        set_text(ws, r, COL["Invoice Number"], invoice_number).number_format = TEXT_FORMAT
+        ws.cell(r, COL["Amount"], amount).number_format = AMOUNT_FORMAT
+        set_text(ws, r, COL["Currency"], currency)
+        ws.cell(r, COL["Payment Method"], payment_method)
+        ws.cell(r, COL["Booking Code"], booking_code).number_format = booking_code_format
         return r
 
     # ---- saving --------------------------------------------------------------------------

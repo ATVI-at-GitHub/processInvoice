@@ -112,15 +112,15 @@ Three sheets, headers in row 1, currently no data rows, formulas or Excel tables
 
 | Sheet | Columns, in order |
 |---|---|
-| `overviewInvoices` | Date, Item, Supplier, Amount, Currency, Payment Method, Booking Code, Invoice Number, File Name |
+| `overviewInvoices` | File Name, Date, Supplier, Item, Invoice Number, Amount, Currency, Payment Method, Booking Code |
 | `paymentMethods` | Supplier, Payment Method |
 | `bookingCodes` | Supplier, Booking Code |
 
-- Do not rename headers, and do not add, remove or reorder columns or sheets.
+- Do not rename headers, and do not add, remove or reorder columns or sheets unless Peter asks. Peter changed the column order of `overviewInvoices` on 2026-12-28 (old: Date, Item, Supplier, Amount, Currency, Payment Method, Booking Code, Invoice Number, File Name). The order is defined only in `HEADERS` in `workbook.py`; all code finds columns by header name (`COL`). A workbook with other headers or another order stops the run.
 - Amount is a real number with the format `#,##0.00\ _€`. Date is a real date with the format `DD.MM.YYYY`.
 - Write Booking Code exactly as entered, and Invoice Number as text (format `@`). Preserve leading zeros.
 - Store every value that comes from an invoice or a file name (Item, Supplier, Currency, Invoice Number, File Name, supplier names in the supplier sheets) as plain text, never as a formula: `set_text()` in `workbook.py` sets the cell's data type to `s`. Payment Method and Booking Code are copied as entered.
-- Set these formats on every new cell. Column D has no column format (only header D1 has the Amount format), column A has none, and openpyxl does not apply column H's existing Text style to new cells.
+- Set these formats on every new cell. Amount (column F) has no column format (only header F1 has the Amount format), Date (column B) has none, and openpyxl does not apply the existing Text style of Invoice Number (column E) to new cells.
 
 Meaning of the columns:
 
@@ -195,7 +195,7 @@ Duplicates (**DEFAULT**):
 - E-invoices: read ZUGFeRD/Factur-X XML embedded in PDFs, and XRechnung XML (UBL and CII), directly without AI.
 - PDFs with a text layer: give the extracted text to the model, plus the page image where layout matters.
 - Scans and photos: render at about 200 dpi and send the image to the model.
-- Invoices can have several pages, several VAT rates, or negative totals (credit notes).
+- Invoices can have several pages, several VAT rates, or negative totals (credit notes). A negative amount is booked, with a warning naming file, amount and row so Peter can check it (Peter's decision).
 - Expect German formats (`1.234,56`, `31.12.2026`) and sometimes English ones. Use `Decimal` for calculations.
 - Also extract net and VAT to check net + VAT = gross. They are not written to the workbook.
 

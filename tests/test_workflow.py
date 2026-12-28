@@ -28,7 +28,7 @@ def test_known_supplier_is_booked_and_moved(env):
     assert (env.out / "a.pdf").exists()
     rows = env.sheet("overviewInvoices")
     assert len(rows) == 1
-    d, item, sup, amount, cur, pm, bc, number, fname = rows[0]
+    fname, d, sup, item, number, amount, cur, pm, bc = rows[0]
     assert d == datetime(2026, 12, 15)
     assert (item, sup, cur, pm, bc, number, fname) == ("Büromaterial", "Muster GmbH", "EUR", "Überweisung", "4400", "RE-0001", "a.pdf")
     assert Decimal(str(amount)) == Decimal("1190.00")
@@ -39,18 +39,18 @@ def test_cell_formats_of_new_row(env):
     env.add_invoice("a.pdf", raw(invoice_number="000123"))
     env.run()
     ws = env.cells("overviewInvoices")
-    assert ws["A2"].number_format == "DD.MM.YYYY"
-    assert ws["D2"].number_format == "#,##0.00\\ _€"
-    assert ws["H2"].number_format == "@"
-    assert ws["H2"].value == "000123"
-    assert isinstance(ws["D2"].value, (int, float))
+    assert ws["B2"].number_format == "DD.MM.YYYY"
+    assert ws["F2"].number_format == "#,##0.00\\ _€"
+    assert ws["E2"].number_format == "@"
+    assert ws["E2"].value == "000123"
+    assert isinstance(ws["F2"].value, (int, float))
 
 
 def test_booking_code_written_exactly_as_entered(env):
     env.set_supplier("Muster GmbH", payment="Lastschrift", booking=4400)
     env.add_invoice("a.pdf", raw())
     env.run()
-    assert env.cells("overviewInvoices")["G2"].value == 4400
+    assert env.cells("overviewInvoices")["I2"].value == 4400
 
 
 def test_new_supplier_added_and_invoice_waits(env, caplog):
@@ -144,7 +144,7 @@ def test_invoice_without_number_gets_generated_number(env, caplog):
     env.add_invoice("b.pdf", raw(invoice_number=None, gross_total="119,00", net_total="100,00", vat_total="19,00"))
     s = env.run()
     assert s.processed == ["a.pdf", "b.pdf"]
-    numbers = [r[7] for r in env.sheet("overviewInvoices")]
+    numbers = [r[4] for r in env.sheet("overviewInvoices")]
     assert numbers == ["Muster GmbH-2026-12-15-1", "Muster GmbH-2026-12-15-2"]
     assert "no invoice number found, generated 'Muster GmbH-2026-12-15-1'" in caplog.text
 
@@ -155,7 +155,7 @@ def test_generated_counter_continues_in_later_run(env):
     env.run()
     env.add_invoice("b.pdf", raw(invoice_number=None, gross_total="119,00", net_total="100,00", vat_total="19,00"))
     env.run()
-    assert [r[7] for r in env.sheet("overviewInvoices")] == ["Muster GmbH-2026-12-15-1", "Muster GmbH-2026-12-15-2"]
+    assert [r[4] for r in env.sheet("overviewInvoices")] == ["Muster GmbH-2026-12-15-1", "Muster GmbH-2026-12-15-2"]
 
 
 def test_file_name_already_in_invoice_out(env, caplog):
@@ -167,7 +167,7 @@ def test_file_name_already_in_invoice_out(env, caplog):
     assert s.processed == ["A.pdf"]
     assert (env.out / "A_2.pdf").exists()
     assert (env.out / "a.pdf").read_bytes() == b"older, different file"
-    assert env.sheet("overviewInvoices")[0][8] == "A_2.pdf"
+    assert env.sheet("overviewInvoices")[0][0] == "A_2.pdf"
 
 
 def test_unreadable_invoice_stays_and_others_continue(env, caplog):
@@ -209,7 +209,7 @@ def test_credit_note_is_negative(env):
     known(env)
     env.add_invoice("gs.pdf", raw(gross_total="119,00", net_total="100,00", vat_total="19,00", is_credit_note=True))
     env.run()
-    assert env.cells("overviewInvoices")["D2"].value == pytest.approx(-119.0)
+    assert env.cells("overviewInvoices")["F2"].value == pytest.approx(-119.0)
 
 
 @pytest.mark.parametrize("number", ["RE-0001", None])
@@ -326,7 +326,7 @@ def test_ambiguous_amount_is_booked_with_warning(env, caplog):
     env.add_invoice("a.pdf", raw(gross_total="1.234", net_total=None, vat_total=None))
     s = env.run()
     assert s.processed == ["a.pdf"]
-    assert env.cells("overviewInvoices")["D2"].value == 1234
+    assert env.cells("overviewInvoices")["F2"].value == 1234
     assert "a.pdf: gross total '1.234' is ambiguous, read as 1234. Please check." in caplog.text
 
 
@@ -358,7 +358,7 @@ def test_formula_like_values_from_invoice_are_stored_as_text(env):
     s = env.run()
     assert s.processed == ["=cmd.pdf"]
     ws = env.cells("overviewInvoices")
-    for col, expected in (("B", "=1+1"), ("C", FORMULAS["supplier"]), ("H", "=A1"), ("I", "=cmd.pdf")):
+    for col, expected in (("D", "=1+1"), ("C", FORMULAS["supplier"]), ("E", "=A1"), ("A", "=cmd.pdf")):
         assert ws[f"{col}2"].value == expected
         assert ws[f"{col}2"].data_type == "s"
     _no_formulas(env.workbook)
@@ -372,3 +372,47 @@ def test_formula_like_new_supplier_is_stored_as_text(env):
         cell = env.cells(sheet)["A2"]
         assert cell.value == "=2*3" and cell.data_type == "s"
     _no_formulas(env.workbook)
+
+
+def test_negative_amount_gives_warning(env, caplog):
+    known(env)
+    env.add_invoice("gs.pdf", raw(invoice_number="GS-1", gross_total="-119,00", net_total="-100,00", vat_total="-19,00"))
+    env.add_invoice("re.pdf", raw(invoice_number="RE-2"))
+    s = env.run()
+    assert s.processed == ["gs.pdf", "re.pdf"]
+    assert "gs.pdf: negative amount -119.00 EUR booked in row 2 (credit note?). Please check" in caplog.text
+    assert "re.pdf: negative amount" not in caplog.text
+
+
+def test_negative_amount_warning_in_dry_run(env, caplog):
+    known(env)
+    env.add_invoice("gs.pdf", raw(gross_total="119,00", net_total="100,00", vat_total="19,00", is_credit_note=True))
+    env.run(dry_run=True)
+    assert "gs.pdf: negative amount -119.00 EUR would be booked in row 2" in caplog.text
+
+
+def test_column_order_of_new_row(env):
+    known(env)
+    env.add_invoice("a.pdf", raw())
+    env.run()
+    ws = env.cells("overviewInvoices")
+    assert [c.value for c in ws[1]] == ["File Name", "Date", "Supplier", "Item", "Invoice Number",
+                                         "Amount", "Currency", "Payment Method", "Booking Code"]
+    row = [c.value for c in ws[2]]
+    assert row[0] == "a.pdf" and row[1] == datetime(2026, 12, 15) and row[2] == "Muster GmbH"
+    assert row[3] == "Büromaterial" and row[4] == "RE-0001" and float(row[5]) == 1190.0
+    assert row[6:] == ["EUR", "Überweisung", "4400"]
+
+
+def test_workbook_with_old_column_order_stops_run(env):
+    import openpyxl
+
+    old = ["Date", "Item", "Supplier", "Amount", "Currency", "Payment Method", "Booking Code", "Invoice Number", "File Name"]
+    wb = openpyxl.load_workbook(env.workbook)
+    for i, name in enumerate(old, start=1):
+        wb["overviewInvoices"].cell(1, i, name)
+    wb.save(env.workbook)
+    env.add_invoice("a.pdf", raw())
+    s = env.run()
+    assert s.aborted and "File Name" in s.aborted
+    assert (env.inp / "a.pdf").exists()

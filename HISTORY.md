@@ -19,4 +19,6 @@ First version of the invoice workflow, not yet tested on the Windows target syst
 - `uninstall.cmd` removes the Python environment (and optionally the pip cache).
 - Values from invoices and file names are always stored as text in the workbook, never as formulas.
 - Long text layers: beginning and end are sent to the model (middle part left out, with a warning); for PDFs with a text layer, the first and the last page are sent as images.
+- Warning for every negative amount that is booked (credit notes), so it can be checked.
+- Column order of `overviewInvoices`: File Name, Date, Supplier, Item, Invoice Number, Amount, Currency, Payment Method, Booking Code.
 - Options `--check`, `--dry-run`, `--config` and `--version`; one log file per run in `logs` (last 30 kept).

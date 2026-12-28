@@ -230,6 +230,9 @@ class Run:
         else:
             self._move(path, out, final_name, booked=True)
             self.log.info("%s: booked in row %d, moved as '%s' | %s", path.name, row_no, final_name, details)
+        if inv.gross < 0:
+            self.log.warning("%s: negative amount %s %s %s in row %d (credit note?). Please check that this is correct.",
+                             path.name, inv.gross, inv.currency, "would be booked" if self.dry_run else "booked", row_no)
         if final_name != path.name:
             self.log.warning("%s: name already used in %s, stored as '%s'.", path.name, self.cfg.invoice_out.name, final_name)
         self.summary.processed.append(path.name)

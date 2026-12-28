@@ -32,6 +32,7 @@ D:\AI_local\processInvoice\setup.cmd --config config_test.toml
 - A normal run books invoices of known suppliers and moves them to `invoiceOUT`.
 - New suppliers are added to the sheets `paymentMethods` and `bookingCodes` with empty values. Fill in
   Payment Method and Booking Code in Excel, save, **close Excel**, and run again.
+- Negative amounts (credit notes) are booked with a warning; please check them.
 - Excel must be closed during a normal run; otherwise the run stops with a message.
 - Each run ends with a summary: processed, waiting for supplier data, duplicates, failed.
   Duplicates and failed invoices stay in `invoiceIN` and are reported on every run until you remove them.
