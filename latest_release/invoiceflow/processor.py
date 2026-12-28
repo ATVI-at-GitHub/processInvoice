@@ -10,7 +10,7 @@ from decimal import Decimal
 from pathlib import Path
 
 from .config import Config
-from .extract import ExtractionError, Extractor
+from .extract import ExtractionError, Extractor, ModelUnavailable
 from .files import MoveError, OutFolder, list_invoices, matches_stored_name
 from .models import Invoice, InvoiceCheckError, check_invoice
 from .suppliers import SupplierStatus, normalize_name
@@ -18,6 +18,10 @@ from .workbook import (BOOKING, PAYMENT, InvoiceWorkbook, OverviewRow, WorkbookE
                        backup_workbook, check_writable, excel_lock_file)
 
 __version__ = "0.1.0"
+
+
+MODEL_DOWN_MESSAGE = "Ollama or the graphics card is not working properly"
+MAX_MODEL_FAILURES_IN_ROW = 2
 
 
 class RunAborted(Exception):
@@ -82,6 +86,7 @@ class Run:
         self.today = self.now.date()
         self.summary = RunSummary()
         self._backup_done = False
+        self._model_failures_in_row = 0
 
     # ---- setup -----------------------------------------------------------------------
 
@@ -133,10 +138,29 @@ class Run:
         files = list_invoices(self.cfg.invoice_in)
         if not files:
             self.log.info("No invoices in %s.", self.cfg.invoice_in.name)
+
+        # Load the model before anything is changed, if any file will need it.
+        needs_ai = getattr(self.extractor, "needs_ai", None)
+        if needs_ai is not None and any(needs_ai(p) for p in files):
+            self.log.info("Loading the AI model %s (the first time can take a while) ...", self.cfg.model)
+            try:
+                self.extractor.warm_up()
+            except ModelUnavailable as exc:
+                self.summary.aborted = f"{MODEL_DOWN_MESSAGE}: {exc}"
+                self.summary.not_handled = [p.name for p in files]
+                self.log.error("Run stopped before the first invoice: %s. Nothing was changed; "
+                               "all invoices stay in %s.", self.summary.aborted, self.cfg.invoice_in.name)
+                self._log_summary()
+                return self.summary
+
         for i, path in enumerate(files):
             try:
                 self._process(path, wb, out)
+                if self._model_failures_in_row >= MAX_MODEL_FAILURES_IN_ROW:
+                    raise RunAborted(f"{MODEL_DOWN_MESSAGE}: {MAX_MODEL_FAILURES_IN_ROW} invoices in a row could not be read by the AI model")
             except RunAborted as exc:
+                if path.name in self.summary.failed:  # this invoice was already counted
+                    self.summary.failed.remove(path.name)
                 self.summary.aborted = str(exc)
                 self.summary.not_handled = [p.name for p in files[i + 1:]]
                 self.summary.failed.append(path.name)
@@ -159,9 +183,15 @@ class Run:
     def _process(self, path: Path, wb: InvoiceWorkbook, out: OutFolder) -> None:
         try:
             result = self.extractor.extract(path)
-        except ExtractionError as exc:
+        except ModelUnavailable as exc:
+            self._model_failures_in_row += 1
             self._fail(path, str(exc))
             return
+        except ExtractionError as exc:
+            self._model_failures_in_row = 0
+            self._fail(path, str(exc))
+            return
+        self._model_failures_in_row = 0
         try:
             inv = check_invoice(
                 result.raw,

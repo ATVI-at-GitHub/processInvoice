@@ -138,7 +138,7 @@ def main(argv: list[str] | None = None, *, default_config: Path | None = None) -
     try:
         try:
             model = OllamaModel(endpoint=cfg.endpoint, model=cfg.model, num_ctx=cfg.num_ctx,
-                                timeout=cfg.timeout_seconds)
+                                timeout=cfg.timeout_seconds, keep_alive=cfg.keep_alive)
         except ImportError:
             model = None
         if args.check:

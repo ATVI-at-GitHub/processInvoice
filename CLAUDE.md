@@ -12,7 +12,7 @@ A Python script reads invoices with a local AI model and adds them to `invoiceLi
    `flatpak-spawn --host /home/peter/bin/bundle-sync.sh processInvoice from-host`
    If the import fails, stop and report the error; do not try to fix it.
 3. Before changing any file for a new task, create a branch `agent/<short-task-name>` from `main`. Continue an existing `agent/*` branch only for unfinished work on the same task.
-   **Exception until version 1.0.0:** nothing is exported before 1.0.0, so `main` does not contain the work so far. Create new `agent/*` branches from the newest `agent/*` branch of this line of work (it started with `agent/claude-md-decisions`), not from `main`. The first export happens when 1.0.0 is reached.
+   **Note:** the work up to version 0.1.0 was built as a chain of `agent/*` branches (from `agent/claude-md-decisions` to `agent/ollama-warmup-retry`) and exported on 2026-12-28 at Peter's request, before 1.0.0. If the import shows that `main` does not contain `agent/ollama-warmup-retry` yet (not merged on the host), ask Peter before branching from `main`; otherwise branch from `main` as usual.
 
 ## End of every task that changes files
 Ask the user to choose one option and wait for the answer. Never commit or export without this choice.
@@ -206,6 +206,10 @@ Duplicates (**DEFAULT**):
 - Use `think=False`, temperature 0, and one invoice at a time.
 - Pass a JSON schema through `format` and validate with Pydantic. Valid JSON does not mean correct values.
 - The first call is slower because the model has to load.
+- Warm-up (Peter's rules): before the loop, if any file needs AI, send one short chat request with a small generated test image, same model, `num_ctx`, `think` and options as for invoices (otherwise Ollama reloads the model). `list()` or a server ping is not enough. On failure wait 10 s and retry, up to 2 retries; then stop with a clear message before anything is changed.
+- During the run: on an Ollama `ResponseError`, a connection error or a timeout, wait 10 s and retry the invoice once; if it fails again, leave it in `invoiceIN` and continue. Two invoices in a row failing this way stop the run with "Ollama or the graphics card is not working properly". Other errors are not retried.
+- Log status code and error message of every failed attempt, never invoice text.
+- `keep_alive` (config, default `10m`) is passed on every call so the model stays loaded during the run.
 
 ```python
 response = ollama.chat(

@@ -19,6 +19,7 @@ endpoint = "http://localhost:11434"
 model = "gemma4:12b"
 num_ctx = 16384        # context size; the Ollama default of 4096 is too small for page images
 timeout_seconds = 300  # per invoice; the first call is slower because the model loads
+keep_alive = "10m"     # keep the model loaded this long after each call
 render_dpi = 200       # resolution for page images sent to the model
 max_page_images = 3    # pages sent as images; for longer invoices: first pages + last page
 max_text_chars = 20000 # text layer sent to the model is cut after this many characters

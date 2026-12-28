@@ -3,9 +3,10 @@
 from __future__ import annotations
 
 import logging
+import time
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Protocol
+from typing import Callable, Protocol
 
 from .einvoice import EInvoiceError, embedded_xml_from_pdf, parse_einvoice_xml
 from .models import ExtractedInvoice
@@ -43,14 +44,43 @@ Rules:
 """
 
 
+RETRY_DELAY_SECONDS = 10
+WARM_UP_RETRIES = 2
+
+
 class ExtractionError(Exception):
     """The file could not be read."""
+
+
+class ModelUnavailable(ExtractionError):
+    """The AI model did not answer (server error, connection error or timeout), even after a retry."""
 
 
 class InvoiceModel(Protocol):
     """Interface to the AI model. Tests use a fake implementation."""
 
     def extract(self, text: str | None, images: list[bytes]) -> ExtractedInvoice: ...
+
+    def warm_up(self) -> None: ...
+
+
+def model_error_text(exc: BaseException) -> str | None:
+    """Short description (status code and message) if `exc` means the model server is not
+    working (Ollama ResponseError, connection error, timeout); None for other errors.
+    Never contains invoice text: only Ollama's and the network's own messages."""
+    try:
+        from ollama import ResponseError
+    except ImportError:  # pragma: no cover
+        ResponseError = ()
+    try:
+        from httpx import TransportError
+    except ImportError:  # pragma: no cover
+        TransportError = ()
+    if ResponseError and isinstance(exc, ResponseError):
+        return f"status {exc.status_code}: {str(exc.error)[:300]}"
+    if isinstance(exc, (ConnectionError, TimeoutError)) or (TransportError and isinstance(exc, TransportError)):
+        return f"{type(exc).__name__}: {str(exc)[:300]}"
+    return None
 
 
 @dataclass
@@ -74,11 +104,52 @@ def _merge(primary: ExtractedInvoice, secondary: ExtractedInvoice) -> ExtractedI
 
 
 class Extractor:
-    def __init__(self, model: InvoiceModel | None, *, dpi: int, max_page_images: int, max_text_chars: int):
+    def __init__(self, model: InvoiceModel | None, *, dpi: int, max_page_images: int, max_text_chars: int,
+                 sleep: Callable[[float], None] = time.sleep, retry_delay: float = RETRY_DELAY_SECONDS):
         self.model = model
         self.dpi = dpi
         self.max_page_images = max_page_images
         self.max_text_chars = max_text_chars
+        self.sleep = sleep
+        self.retry_delay = retry_delay
+
+    def needs_ai(self, path: Path) -> bool:
+        """Will this file be sent to the AI model? (Cheap check, used to decide on the warm-up.)"""
+        suffix = path.suffix.lower()
+        if suffix in (".png", ".jpg", ".jpeg"):
+            return True
+        if suffix != ".pdf":
+            return False
+        try:
+            import pymupdf
+
+            with pymupdf.open(path) as doc:
+                if doc.needs_pass or doc.page_count == 0:
+                    return False
+                xml = embedded_xml_from_pdf(doc)
+            return xml is None or bool(_missing_required(parse_einvoice_xml(xml)))
+        except Exception:
+            return False  # unreadable: it will fail without the model
+
+    def warm_up(self) -> None:
+        """Load the model before the first invoice: one short chat request with a test image.
+        Retries WARM_UP_RETRIES times, RETRY_DELAY_SECONDS apart; raises ModelUnavailable."""
+        if self.model is None:
+            raise ModelUnavailable("no AI model configured")
+        attempts = 1 + WARM_UP_RETRIES
+        last = ""
+        for attempt in range(1, attempts + 1):
+            start = time.monotonic()
+            try:
+                self.model.warm_up()
+                log.info("AI model loaded (%.0f s).", time.monotonic() - start)
+                return
+            except Exception as exc:
+                last = model_error_text(exc) or f"{type(exc).__name__}: {str(exc)[:300]}"
+                log.warning("Loading the AI model failed (attempt %d of %d): %s", attempt, attempts, last)
+                if attempt < attempts:
+                    self.sleep(self.retry_delay)
+        raise ModelUnavailable(f"the AI model could not be loaded ({last})")
 
     def extract(self, path: Path) -> ExtractionResult:
         suffix = path.suffix.lower()
@@ -100,12 +171,20 @@ class Extractor:
             log.warning("%s: text layer has %d characters, more than max_text_chars (%d); "
                         "the middle part is not sent to the model.", name, len(text), self.max_text_chars)
             text = shorten_text(text, self.max_text_chars)
-        try:
-            return self.model.extract(text, images)
-        except ExtractionError:
-            raise
-        except Exception as exc:
-            raise ExtractionError(f"AI model call failed ({type(exc).__name__})") from exc
+        for attempt in (1, 2):
+            try:
+                return self.model.extract(text, images)
+            except ExtractionError:
+                raise
+            except Exception as exc:
+                problem = model_error_text(exc)
+                if problem is None:
+                    raise ExtractionError(f"AI model call failed ({type(exc).__name__})") from exc
+                log.warning("%s: AI model call failed (attempt %d of 2): %s", name, attempt, problem)
+                if attempt == 2:
+                    raise ModelUnavailable(f"AI model call failed twice ({problem})") from exc
+                self.sleep(self.retry_delay)
+        raise AssertionError("unreachable")  # pragma: no cover
 
     def _pages_to_render(self, page_count: int) -> list[int]:
         n = self.max_page_images
@@ -162,12 +241,31 @@ class Extractor:
 class OllamaModel:
     """The real model: a local Ollama server. Not testable in the development VM."""
 
-    def __init__(self, *, endpoint: str, model: str, num_ctx: int, timeout: float):
+    def __init__(self, *, endpoint: str, model: str, num_ctx: int, timeout: float, keep_alive: str = "10m"):
         import ollama
 
         self._client = ollama.Client(host=endpoint, timeout=timeout)
         self.model = model
         self.num_ctx = num_ctx
+        self.keep_alive = keep_alive
+
+    def _options(self) -> dict:
+        # Same options for warm-up and invoices; a different num_ctx would make Ollama reload the model.
+        return {"temperature": 0, "num_ctx": self.num_ctx}
+
+    def warm_up(self) -> None:
+        """Short chat request with a small generated image, so the model (incl. vision part) is loaded."""
+        import pymupdf
+
+        pix = pymupdf.Pixmap(pymupdf.csRGB, pymupdf.IRect(0, 0, 64, 64), False)
+        pix.clear_with(255)
+        self._client.chat(
+            model=self.model,
+            messages=[{"role": "user", "content": "This is a test image. Reply with OK.", "images": [pix.tobytes("png")]}],
+            think=False,
+            options=self._options(),
+            keep_alive=self.keep_alive,
+        )
 
     def extract(self, text: str | None, images: list[bytes]) -> ExtractedInvoice:
         content = PROMPT
@@ -181,7 +279,8 @@ class OllamaModel:
             messages=[message],
             format=ExtractedInvoice.model_json_schema(),
             think=False,
-            options={"temperature": 0, "num_ctx": self.num_ctx},
+            options=self._options(),
+            keep_alive=self.keep_alive,
         )
         try:
             return ExtractedInvoice.model_validate_json(response.message.content)

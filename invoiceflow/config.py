@@ -29,6 +29,7 @@ class Config:
     model: str
     num_ctx: int
     timeout_seconds: float
+    keep_alive: str
     render_dpi: int
     max_page_images: int
     max_text_chars: int
@@ -84,6 +85,7 @@ def load_config(path: Path) -> Config:
         model=_get(ollama, "model", str, "gemma4:12b"),
         num_ctx=_get(ollama, "num_ctx", int, 16384),
         timeout_seconds=_get(ollama, "timeout_seconds", float, 300.0),
+        keep_alive=_get(ollama, "keep_alive", str, "10m"),
         render_dpi=_get(ollama, "render_dpi", int, 200),
         max_page_images=_get(ollama, "max_page_images", int, 3),
         max_text_chars=_get(ollama, "max_text_chars", int, 20000),

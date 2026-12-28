@@ -21,4 +21,7 @@ First version of the invoice workflow, not yet tested on the Windows target syst
 - Long text layers: beginning and end are sent to the model (middle part left out, with a warning); for PDFs with a text layer, the first and the last page are sent as images.
 - Warning for every negative amount that is booked (credit notes), so it can be checked.
 - Column order of `overviewInvoices`: File Name, Date, Supplier, Item, Invoice Number, Amount, Currency, Payment Method, Booking Code.
+- The AI model is loaded (warm-up with a test image) before the first invoice; if it cannot be loaded, the run stops before changing anything.
+- AI calls that fail because of Ollama, the connection or a timeout are retried once after 10 seconds; two invoices failing in a row stop the run ("Ollama or the graphics card is not working properly").
+- `keep_alive = "10m"` in `config.toml` keeps the model loaded during the run.
 - Options `--check`, `--dry-run`, `--config` and `--version`; one log file per run in `logs` (last 30 kept).

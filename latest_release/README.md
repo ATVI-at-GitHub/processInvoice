@@ -33,6 +33,10 @@ D:\AI_local\processInvoice\setup.cmd --config config_test.toml
 - New suppliers are added to the sheets `paymentMethods` and `bookingCodes` with empty values. Fill in
   Payment Method and Booking Code in Excel, save, **close Excel**, and run again.
 - Negative amounts (credit notes) are booked with a warning; please check them.
+- Before the first invoice that needs AI, the model is loaded. If Ollama does not answer (also after
+  2 retries), the run stops before changing anything. If two invoices in a row fail because of
+  Ollama, the run stops with "Ollama or the graphics card is not working properly"; restart Ollama
+  (or the PC) and run again.
 - Excel must be closed during a normal run; otherwise the run stops with a message.
 - Each run ends with a summary: processed, waiting for supplier data, duplicates, failed.
   Duplicates and failed invoices stay in `invoiceIN` and are reported on every run until you remove them.

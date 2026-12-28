@@ -80,7 +80,7 @@ class FakeModel:
 
 
 def extractor(model=None) -> Extractor:
-    return Extractor(model, dpi=50, max_page_images=3, max_text_chars=5000)
+    return Extractor(model, dpi=50, max_page_images=3, max_text_chars=5000, sleep=lambda seconds: None)
 
 
 def test_cii_xml():
