@@ -11,7 +11,7 @@ from invoiceflow.einvoice import EInvoiceError, parse_einvoice_xml
 from invoiceflow.extract import ExtractionError, Extractor
 from invoiceflow.models import ExtractedInvoice
 
-__version__ = "0.9.1"
+__version__ = "0.10.0"
 
 CII = """<?xml version="1.0" encoding="UTF-8"?>
 <rsm:CrossIndustryInvoice xmlns:rsm="urn:un:unece:uncefact:data:standard:CrossIndustryInvoice:100"
@@ -73,6 +73,11 @@ class FakeModel:
             supplier="Fake KI GmbH", invoice_number="K-1", invoice_date="01.12.2026", item="Beratung",
             currency="EUR", gross_total="119,00", net_total="100,00", vat_total="19,00")
         self.calls: list[tuple[str | None, int]] = []
+        self.item_requests: list[str] = []
+
+    def summarize_items(self, item_text):
+        self.item_requests.append(item_text)
+        return "Office supplies and books"
 
     def extract(self, text, images):
         self.calls.append((text, len(images)))
@@ -118,6 +123,9 @@ def test_xml_file_without_ai(tmp_path):
     model = FakeModel()
     res = extractor(model).extract(p)
     assert res.source == "e-invoice" and model.calls == []
+    assert res.raw.item == "Office supplies and books" and res.warnings == []
+    assert model.item_requests == ["- Druckerpapier A4\n- Fachbuch"]
+    assert res.raw.supplier == "Beispiel Bürobedarf GmbH"  # all other values exactly from the XML
 
 
 def make_pdf(path: Path, pages: int = 1, text: str | None = None, xml: bytes | None = None) -> Path:
@@ -143,7 +151,7 @@ def test_zugferd_pdf_read_without_ai(tmp_path):
     model = FakeModel()
     res = extractor(model).extract(p)
     assert res.source == "e-invoice" and res.raw.invoice_number == "0047-2026"
-    assert model.calls == []
+    assert model.calls == [] and res.raw.item == "Office supplies and books"
 
 
 def test_incomplete_embedded_xml_completed_by_ai(tmp_path):
@@ -233,3 +241,59 @@ def test_model_error_becomes_extraction_error(tmp_path):
     p = make_pdf(tmp_path / "t.pdf", text=LONG_TEXT)
     with pytest.raises(ExtractionError, match="ConnectionError"):
         extractor(Broken()).extract(p)
+
+
+def test_prompt_rules_for_item():
+    from invoiceflow.extract import ITEM_PROMPT, PROMPT
+
+    for prompt in (PROMPT, ITEM_PROMPT):
+        assert "a summary in English of what the whole invoice is for, max. 6 words" in prompt
+        assert "Translate if the invoice is in another language" in prompt
+        assert "'Office furniture and equipment'" in prompt
+    assert "item is the only field that is summarized and translated" in PROMPT
+    assert "including the supplier name" in PROMPT and "stay exactly as printed" in PROMPT
+    schema = ExtractedInvoice.model_json_schema()
+    assert "English" in schema["properties"]["item"]["description"]
+    assert "6 words" in schema["properties"]["item"]["description"]
+
+
+def test_item_summary_failure_keeps_xml_text_with_warning(tmp_path):
+    class Failing(FakeModel):
+        def summarize_items(self, item_text):
+            raise ConnectionError("refused")
+
+    p = tmp_path / "x.xml"
+    p.write_text(CII.format(type_code="380"), encoding="utf-8")
+    res = extractor(Failing()).extract(p)
+    assert res.raw.item == "Druckerpapier A4 (+1 more)"
+    assert res.warnings == ["item text not translated, please check"]
+
+
+def test_model_not_available_skips_item_request(tmp_path):
+    model = FakeModel()
+    ex = extractor(model)
+    ex.model_available = False
+    p = tmp_path / "x.xml"
+    p.write_text(CII.format(type_code="380"), encoding="utf-8")
+    res = ex.extract(p)
+    assert model.item_requests == [] and res.warnings == ["item text not translated, please check"]
+
+
+def test_incomplete_xml_uses_english_item_from_ai(tmp_path):
+    xml = CII.format(type_code="380").replace("<ram:InvoiceCurrencyCode>EUR</ram:InvoiceCurrencyCode>", "").encode()
+    p = make_pdf(tmp_path / "z.pdf", text=LONG_TEXT, xml=xml)
+    res = extractor(FakeModel()).extract(p)
+    assert res.source == "e-invoice+ai"
+    assert res.raw.item == "Beratung"                  # English summary from the AI wins over XML item names
+    assert res.raw.invoice_number == "0047-2026"       # other values still from the XML
+
+
+def test_ai_need(tmp_path):
+    ex = extractor(FakeModel())
+    xml = tmp_path / "x.xml"
+    xml.write_text(CII.format(type_code="380"), encoding="utf-8")
+    assert ex.ai_need(xml) == "item"
+    assert ex.ai_need(make_pdf(tmp_path / "z.pdf", text=LONG_TEXT, xml=CII.format(type_code="380").encode())) == "item"
+    assert ex.ai_need(make_pdf(tmp_path / "t.pdf", text=LONG_TEXT)) == "full"
+    (tmp_path / "o.xml").write_text("<order/>")
+    assert ex.ai_need(tmp_path / "o.xml") is None

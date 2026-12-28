@@ -4,7 +4,7 @@ A Python script reads invoices with a local AI model and adds them to `invoiceLi
 
 - `process.txt` is the specification and has priority. This file explains the environment, the workbook and the assumptions.
 - Points marked **DEFAULT** are not in `process.txt`. Use them, but keep them easy to change. Ask Peter before inventing other business rules.
-- Last updated 2026-12-28 (version 0.9.1).
+- Last updated 2026-12-28 (version 0.10.0).
 
 ## Session start (Git)
 1. Run `git status`. If there are uncommitted changes (e.g. from a session where the user chose "do not commit"), report them and ask how to proceed before any other git action.
@@ -124,7 +124,7 @@ Three sheets, headers in row 1, currently no data rows, formulas or Excel tables
 Meaning of the columns:
 
 - **Date:** invoice date
-- **Item:** short description of what was invoiced; one row per invoice, not per line item
+- **Item:** short English summary (max. 6 words) of what the whole invoice is for, translated if needed; one row per invoice, not per line item. Only Item is summarized and translated; all other values stay exactly as printed.
 - **Supplier:** name as stored in the supplier sheets
 - **Amount:** gross total including VAT
 - **Currency:** ISO code, for example EUR
@@ -191,7 +191,8 @@ Duplicates (**DEFAULT**):
 ## Reading invoices
 
 - Support PDF, PNG, JPG and XML. Report other file types and leave them in place.
-- E-invoices: read ZUGFeRD/Factur-X XML embedded in PDFs, and XRechnung XML (UBL and CII), directly without AI.
+- E-invoices: read ZUGFeRD/Factur-X XML embedded in PDFs, and XRechnung XML (UBL and CII), directly without AI. Only for Item, the line item names go to the model in a short text-only request (same model, `num_ctx`, options) for the English summary. If that request fails or the model is not available, book the e-invoice anyway with the original XML text (first name, "(+N more)") and the warning "item text not translated, please check". These failures are not retried and do not count towards "two in a row".
+- If an e-invoice PDF's XML is incomplete and the model reads the PDF, the XML values win except Item, which comes from the model (English).
 - PDFs with a text layer: give the extracted text to the model, plus the page image where layout matters.
 - Scans and photos: render at about 200 dpi and send the image to the model.
 - Invoices can have several pages, several VAT rates, or negative totals (credit notes). A negative amount is booked, with a warning naming file, amount and row so Peter can check it (Peter's decision).
@@ -202,10 +203,10 @@ Duplicates (**DEFAULT**):
 
 - Keep model name, endpoint, context size and timeout in the config, because other models may be compared later.
 - Set `num_ctx` explicitly (start at 16384). The observed default of 4096 is tight for page images.
-- Use `think=False`, temperature 0, and one invoice at a time.
+- Use `think=False`, temperature 0, and one invoice at a time. The prompt (`PROMPT`, `ITEM_PROMPT` in `extract.py`) and the `item` description in `models.py` (sent as JSON schema) must say the same about Item.
 - Pass a JSON schema through `format` and validate with Pydantic. Valid JSON does not mean correct values.
 - The first call is slower because the model has to load.
-- Warm-up (Peter's rules): before the loop, if any file needs AI, send one short chat request with a small generated test image, same model, `num_ctx`, `think` and options as for invoices (otherwise Ollama reloads the model). `list()` or a server ping is not enough. On failure wait 10 s and retry, up to 2 retries; then stop with a clear message before anything is changed.
+- Warm-up (Peter's rules): before the loop, if any file needs AI (also e-invoices, for the Item summary), send one short chat request with a small generated test image, same model, `num_ctx`, `think` and options as for invoices (otherwise Ollama reloads the model). `list()` or a server ping is not enough. On failure wait 10 s and retry, up to 2 retries. If it still fails: invoices that need the model stay in `invoiceIN` untouched (listed as not handled), e-invoices are still booked with the original item text and a warning, and the run ends with exit code 2.
 - During the run: on an Ollama `ResponseError`, a connection error or a timeout, wait 10 s and retry the invoice once; if it fails again, leave it in `invoiceIN` and continue. Two invoices in a row failing this way stop the run with "Ollama or the graphics card is not working properly". Other errors are not retried.
 - Log status code and error message of every failed attempt, never invoice text.
 - `keep_alive` (config, default `10m`) is passed on every call so the model stays loaded during the run.

@@ -17,7 +17,7 @@ from .suppliers import SupplierStatus, normalize_name
 from .workbook import (BOOKING, PAYMENT, InvoiceWorkbook, OverviewRow, WorkbookError,
                        backup_workbook, check_writable, excel_lock_file)
 
-__version__ = "0.9.1"
+__version__ = "0.10.0"
 
 
 MODEL_DOWN_MESSAGE = "Ollama or the graphics card is not working properly"
@@ -36,6 +36,7 @@ class RunSummary:
     failed: list[str] = field(default_factory=list)
     not_handled: list[str] = field(default_factory=list)
     aborted: str | None = None
+    model_down: str | None = None  # the AI model could not be loaded; e-invoices were still booked
 
 
 def _same_number(a: str, b: str) -> bool:
@@ -146,12 +147,12 @@ class Run:
             try:
                 self.extractor.warm_up()
             except ModelUnavailable as exc:
-                self.summary.aborted = f"{MODEL_DOWN_MESSAGE}: {exc}"
-                self.summary.not_handled = [p.name for p in files]
-                self.log.error("Run stopped before the first invoice: %s. Nothing was changed; "
-                               "all invoices stay in %s.", self.summary.aborted, self.cfg.invoice_in.name)
-                self._log_summary()
-                return self.summary
+                # Invoices that need the model stay in invoiceIN untouched. E-invoices are still
+                # booked, with their original item text and a warning.
+                self.extractor.model_available = False
+                self.summary.model_down = f"{MODEL_DOWN_MESSAGE}: {exc}"
+                self.log.error("%s. Invoices that need the AI model stay in %s; e-invoices are booked "
+                               "without English item text.", self.summary.model_down, self.cfg.invoice_in.name)
 
         for i, path in enumerate(files):
             try:
@@ -181,6 +182,11 @@ class Run:
         self.log.warning("%s: not processed, left in %s – %s", path.name, self.cfg.invoice_in.name, reason)
 
     def _process(self, path: Path, wb: InvoiceWorkbook, out: OutFolder) -> None:
+        if self.summary.model_down and self.extractor.ai_need(path) == "full":
+            self.summary.not_handled.append(path.name)
+            self.log.warning("%s: not processed, left in %s – the AI model is not available.",
+                             path.name, self.cfg.invoice_in.name)
+            return
         try:
             result = self.extractor.extract(path)
         except ModelUnavailable as exc:
@@ -205,6 +211,8 @@ class Run:
             self._fail(path, f"{'; '.join(exc.problems)}{who}")
             return
 
+        for warning in getattr(result, "warnings", []):
+            self.log.warning("%s: %s.", path.name, warning)
         for warning in inv.warnings:
             self.log.warning("%s: %s. Please check.", path.name, warning)
         if inv.net is None or inv.vat is None:
@@ -304,7 +312,8 @@ class Run:
         self.log.info("Summary: processed %d, waiting for supplier data %d, duplicates %d, failed %d.",
                       len(s.processed), len(s.waiting), len(s.duplicates), len(s.failed))
         if s.not_handled:
-            self.log.info("Not handled because the run stopped: %s", ", ".join(s.not_handled))
+            reason = "the AI model was not available" if s.model_down and not s.aborted else "the run stopped"
+            self.log.info("Not handled because %s: %s", reason, ", ".join(s.not_handled))
 
 
 class _MoveFailed(Exception):

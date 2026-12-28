@@ -11,7 +11,7 @@ from typing import Iterable
 
 from .models import ExtractedInvoice
 
-__version__ = "0.9.1"
+__version__ = "0.10.0"
 
 # Typical names of the XML embedded in ZUGFeRD/Factur-X/XRechnung PDFs.
 EMBEDDED_XML_NAMES = ("factur-x.xml", "zugferd-invoice.xml", "zugferd_invoice.xml", "xrechnung.xml")
@@ -93,6 +93,24 @@ def parse_einvoice_xml(data: bytes) -> ExtractedInvoice:
     if kind in ("Invoice", "CreditNote"):
         return _parse_ubl(root, credit_note=(kind == "CreditNote"))
     raise EInvoiceError(f"unsupported XML document type '{kind}'")
+
+
+def line_item_names(data: bytes) -> list[str]:
+    """Names of all line items of a CII or UBL e-invoice (empty list if there are none)."""
+    try:
+        root = ET.fromstring(data)
+    except ET.ParseError as exc:
+        raise EInvoiceError(f"XML cannot be parsed: {exc}") from exc
+    kind = _local(root.tag)
+    if kind == "CrossIndustryInvoice":
+        trade = _find(root, "SupplyChainTradeTransaction")
+        names = [_text(li, "SpecifiedTradeProduct/Name") for li in _find_all(trade, "IncludedSupplyChainTradeLineItem")]
+    elif kind in ("Invoice", "CreditNote"):
+        line_tag = "CreditNoteLine" if kind == "CreditNote" else "InvoiceLine"
+        names = [_text(li, "Item/Name") for li in _find_all(root, line_tag)]
+    else:
+        raise EInvoiceError(f"unsupported XML document type '{kind}'")
+    return [n for n in names if n]
 
 
 def _parse_cii(root: ET.Element) -> ExtractedInvoice:

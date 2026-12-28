@@ -11,7 +11,7 @@ from pydantic import BaseModel, Field
 
 from .parsing import AmbiguousValue, ParseError, parse_amount, parse_currency, parse_date
 
-__version__ = "0.9.1"
+__version__ = "0.10.0"
 
 MAX_ITEM_LENGTH = 120
 
@@ -26,7 +26,7 @@ class ExtractedInvoice(BaseModel):
     supplier: str | None = Field(None, description="Name of the company that issued the invoice (seller), not the recipient")
     invoice_number: str | None = Field(None, description="Invoice number exactly as printed, or null if none is printed")
     invoice_date: str | None = Field(None, description="Invoice date exactly as printed")
-    item: str | None = Field(None, description="Very short description of what was invoiced, max. 10 words")
+    item: str | None = Field(None, description="Summary in English of what the whole invoice is for, max. 6 words (translated if needed)")
     currency: str | None = Field(None, description="Currency as printed, e.g. EUR or €")
     gross_total: str | None = Field(None, description="Total amount including VAT, exactly as printed")
     net_total: str | None = Field(None, description="Total amount without VAT, exactly as printed, or null")

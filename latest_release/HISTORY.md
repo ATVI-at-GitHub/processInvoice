@@ -1,5 +1,12 @@
 # Release notes
 
+## v0.10.0 – 2026-12-28
+
+### Changed
+- Item is now always a short English summary (max. 6 words) of what the whole invoice is for, whatever the language of the invoice. All other values stay exactly as printed.
+- E-invoices: values still come from the XML without AI; only the item text is summarized in English by the model (short text-only request). If that fails, the e-invoice is booked with the original item text and the warning "item text not translated, please check".
+- The model is also loaded when only e-invoices are waiting. If it cannot be loaded, e-invoices are still booked (original item text, warning); invoices that need the model stay in `invoiceIN`.
+
 ## v0.9.1 – 2026-12-28
 
 ### Changed

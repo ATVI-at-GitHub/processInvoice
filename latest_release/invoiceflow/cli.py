@@ -13,7 +13,7 @@ from .extract import Extractor, OllamaModel
 from .processor import Run
 from .workbook import InvoiceWorkbook, WorkbookError, check_writable, excel_lock_file
 
-__version__ = "0.9.1"
+__version__ = "0.10.0"
 
 LOGGER_NAME = "invoiceflow"
 LOG_PREFIX = "run_"
@@ -149,6 +149,6 @@ def main(argv: list[str] | None = None, *, default_config: Path | None = None) -
         extractor = Extractor(model, dpi=cfg.render_dpi, max_page_images=cfg.max_page_images,
                               max_text_chars=cfg.max_text_chars)
         summary = Run(cfg, extractor, log, dry_run=args.dry_run, now=now).execute()
-        return 2 if summary.aborted else 0
+        return 2 if (summary.aborted or summary.model_down) else 0
     finally:
         close_logging(log)
