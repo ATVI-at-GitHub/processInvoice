@@ -34,7 +34,7 @@ def test_every_source_file_has_the_same_version_as_history():
     first = HISTORY_HEADING.search(history)
     assert first, "HISTORY.md needs a heading '## vX.Y.Z – YYYY-MM-DD' or '## Unreleased (vX.Y.Z)'"
     assert (first[1] or first[2]) == next(iter(versions.values()))
-    for cmd in ("setup.cmd", "run_script.cmd"):
+    for cmd in ("setup.cmd", "run_script.cmd", "uninstall.cmd"):
         text = (REPO / cmd).read_bytes().decode("ascii")
         assert f"- version {first[1] or first[2]}\r\n" in text, f"{cmd} needs the current version in its REM line"
         assert "\n" not in text.replace("\r\n", ""), f"{cmd} must use CRLF line endings"

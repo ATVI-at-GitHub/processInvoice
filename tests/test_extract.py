@@ -125,7 +125,8 @@ def make_pdf(path: Path, pages: int = 1, text: str | None = None, xml: bytes | N
     for i in range(pages):
         page = doc.new_page()
         if text:
-            page.insert_text((72, 72), f"{text} – Seite {i + 1}")
+            page.insert_text((72, 72), f"Seite {i + 1} von {pages}")
+            page.insert_text((72, 100), text)
         else:
             page.draw_rect(pymupdf.Rect(72, 72, 300, 200), color=(0, 0, 0), fill=(0.5, 0.5, 0.5))
     if xml:
@@ -155,12 +156,43 @@ def test_incomplete_embedded_xml_completed_by_ai(tmp_path):
     assert res.raw.item == "Beratung"              # from AI
 
 
-def test_pdf_with_text_layer_sends_text_and_first_page(tmp_path):
-    p = make_pdf(tmp_path / "t.pdf", pages=2, text=LONG_TEXT)
+def test_pdf_with_text_layer_sends_text_and_first_and_last_page(tmp_path):
+    p = make_pdf(tmp_path / "t.pdf", pages=4, text=LONG_TEXT)
     model = FakeModel()
     extractor(model).extract(p)
     text, n_images = model.calls[0]
-    assert "Rechnungsnummer 4711" in text and n_images == 1
+    assert "Rechnungsnummer 4711" in text and n_images == 2
+
+
+def test_single_page_pdf_with_text_layer_sends_one_image(tmp_path):
+    p = make_pdf(tmp_path / "t.pdf", pages=1, text=LONG_TEXT)
+    model = FakeModel()
+    extractor(model).extract(p)
+    assert model.calls[0][1] == 1
+
+
+def test_long_text_keeps_beginning_and_end_and_warns(tmp_path, caplog):
+    import logging
+
+    pages = 40
+    p = make_pdf(tmp_path / "long.pdf", pages=pages, text=LONG_TEXT)
+    model = FakeModel()
+    with caplog.at_level(logging.WARNING, logger="invoiceflow.extract"):
+        Extractor(model, dpi=50, max_page_images=3, max_text_chars=1000).extract(p)
+    text = model.calls[0][0]
+    assert len(text) <= 1000
+    assert "Seite 1" in text and f"Seite {pages}" in text
+    assert "Seite 20 " not in text and "middle part of the text omitted" in text
+    assert "long.pdf: text layer has" in caplog.text
+    assert "Rechnungsnummer" not in caplog.text  # no invoice text in the log
+
+
+def test_shorten_text_limits():
+    from invoiceflow.extract import shorten_text
+
+    assert shorten_text("abc", 10) == "abc"
+    short = shorten_text("A" * 500 + "Z" * 500, 100)
+    assert len(short) <= 100 and short.startswith("A") and short.endswith("Z")
 
 
 def test_scanned_pdf_sends_page_images(tmp_path):

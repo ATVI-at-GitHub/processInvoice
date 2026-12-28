@@ -16,4 +16,7 @@ First version of the invoice workflow, not yet tested on the Windows target syst
 - Template `invoiceList.xlsx`: dropdown list for Payment Method (credit card, reimbursement, bank transfer, refund).
 - `setup.cmd` (install and check, once per version) and `run_script.cmd` (run the workflow) for Windows.
 - All packages pinned to exact versions with hashes; PyMuPDF installed without its unused dependencies.
+- `uninstall.cmd` removes the Python environment (and optionally the pip cache).
+- Values from invoices and file names are always stored as text in the workbook, never as formulas.
+- Long text layers: beginning and end are sent to the model (middle part left out, with a warning); for PDFs with a text layer, the first and the last page are sent as images.
 - Options `--check`, `--dry-run`, `--config` and `--version`; one log file per run in `logs` (last 30 kept).

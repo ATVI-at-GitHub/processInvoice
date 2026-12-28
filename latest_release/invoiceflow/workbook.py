@@ -34,6 +34,18 @@ AMOUNT_FORMAT = "#,##0.00\\ _€"
 TEXT_FORMAT = "@"
 
 
+def set_text(ws: Worksheet, row: int, col: int, value):
+    """Write a value that comes from an invoice or a file name as plain text.
+
+    openpyxl stores a string starting with '=' as a formula. Forcing the data type to
+    's' makes Excel show it as text, so invoice content can never become a formula.
+    """
+    cell = ws.cell(row, col, value)
+    if isinstance(value, str):
+        cell.data_type = "s"
+    return cell
+
+
 class WorkbookError(Exception):
     """The workbook is missing, locked or has an unexpected structure."""
 
@@ -153,7 +165,7 @@ class InvoiceWorkbook:
     def add_supplier(self, sheet: str, name: str) -> None:
         ws = self.wb[sheet]
         r = last_used_row(ws, 2) + 1
-        ws.cell(r, 1, name)
+        set_text(ws, r, 1, name)
 
     def booking_code_format(self, row: int) -> str:
         return self.booking.cell(row, 2).number_format
@@ -184,17 +196,17 @@ class InvoiceWorkbook:
         r = last_used_row(ws, 9) + 1
         c = ws.cell(r, 1, invoice_date)
         c.number_format = DATE_FORMAT
-        ws.cell(r, 2, item)
-        ws.cell(r, 3, supplier)
+        set_text(ws, r, 2, item)
+        set_text(ws, r, 3, supplier)
         c = ws.cell(r, 4, amount)
         c.number_format = AMOUNT_FORMAT
-        ws.cell(r, 5, currency)
+        set_text(ws, r, 5, currency)
         ws.cell(r, 6, payment_method)
         c = ws.cell(r, 7, booking_code)
         c.number_format = booking_code_format
-        c = ws.cell(r, 8, invoice_number)
+        c = set_text(ws, r, 8, invoice_number)
         c.number_format = TEXT_FORMAT
-        ws.cell(r, 9, file_name)
+        set_text(ws, r, 9, file_name)
         return r
 
     # ---- saving --------------------------------------------------------------------------

@@ -77,7 +77,7 @@ class Env:
             ws = wb[sheet]
             for r in range(2, ws.max_row + 2):
                 if ws.cell(r, 1).value in (None, name):
-                    ws.cell(r, 1, name)
+                    ws.cell(r, 1, name).data_type = "s"  # typed in Excel = text
                     if value is not None:
                         ws.cell(r, 2, value)
                     break

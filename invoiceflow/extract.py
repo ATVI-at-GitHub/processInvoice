@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Protocol
@@ -11,8 +12,20 @@ from .models import ExtractedInvoice
 
 __version__ = "0.1.0"
 
+log = logging.getLogger("invoiceflow.extract")
+
 SUPPORTED_SUFFIXES = {".pdf", ".png", ".jpg", ".jpeg", ".xml"}
 MIN_TEXT_LAYER_CHARS = 50
+OMITTED_MARKER = "\n\n[... middle part of the text omitted ...]\n\n"
+
+
+def shorten_text(text: str, max_chars: int) -> str:
+    """Keep the beginning (supplier, number, date) and the end (totals) of a long text."""
+    if len(text) <= max_chars:
+        return text
+    keep = max(max_chars - len(OMITTED_MARKER), 2)
+    head = keep // 2
+    return text[:head] + OMITTED_MARKER + text[len(text) - (keep - head):]
 
 PROMPT = """You read one invoice and return its data as JSON.
 
@@ -80,11 +93,13 @@ class Extractor:
             return self._extract_pdf(path)
         return self._extract_image(path)
 
-    def _ask_model(self, text: str | None, images: list[bytes]) -> ExtractedInvoice:
+    def _ask_model(self, name: str, text: str | None, images: list[bytes]) -> ExtractedInvoice:
         if self.model is None:
             raise ExtractionError("no AI model configured")
         if text and len(text) > self.max_text_chars:
-            text = text[: self.max_text_chars]
+            log.warning("%s: text layer has %d characters, more than max_text_chars (%d); "
+                        "the middle part is not sent to the model.", name, len(text), self.max_text_chars)
+            text = shorten_text(text, self.max_text_chars)
         try:
             return self.model.extract(text, images)
         except ExtractionError:
@@ -120,13 +135,14 @@ class Extractor:
             text = "\n\n".join(page.get_text() for page in doc).strip()
             has_text = len(text) >= MIN_TEXT_LAYER_CHARS
             if has_text:
-                # Text plus the first page image: the layout shows who issued the invoice.
-                pages = self._pages_to_render(doc.page_count)[:1]
+                # Text plus page images: the first page shows who issued the invoice,
+                # the last page usually holds the totals.
+                pages = [0] if doc.page_count == 1 else [0, doc.page_count - 1]
             else:
                 pages = self._pages_to_render(doc.page_count)
             images = [doc[i].get_pixmap(dpi=self.dpi).tobytes("png") for i in pages]
 
-        ai_raw = self._ask_model(text if has_text else None, images)
+        ai_raw = self._ask_model(path.name, text if has_text else None, images)
         if xml_raw is not None:
             return ExtractionResult(_merge(xml_raw, ai_raw), "e-invoice+ai")
         return ExtractionResult(ai_raw, "ai")
@@ -140,7 +156,7 @@ class Extractor:
             raise ExtractionError(f"image cannot be read ({type(exc).__name__})") from exc
         if pix.width < 100 or pix.height < 100:
             raise ExtractionError("image is too small to be an invoice")
-        return ExtractionResult(self._ask_model(None, [path.read_bytes()]), "ai")
+        return ExtractionResult(self._ask_model(path.name, None, [path.read_bytes()]), "ai")
 
 
 class OllamaModel:

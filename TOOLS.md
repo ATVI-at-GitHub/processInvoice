@@ -84,7 +84,7 @@ No installation needed; they come with Python: `argparse`, `dataclasses`, `datet
 
 ## 3. Files of the tool itself
 
-`setup.cmd`, `run_script.cmd`, `process_invoices.py`, `config.toml`, `invoiceflow\*.py`
+`setup.cmd`, `run_script.cmd`, `uninstall.cmd`, `process_invoices.py`, `config.toml`, `invoiceflow\*.py`
 (see `latest_release`). They download nothing and contact no server except the local Ollama.
 
 ## 4. Development only (Linux VM, not on the Windows PC)

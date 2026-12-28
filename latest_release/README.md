@@ -36,6 +36,13 @@ D:\AI_local\processInvoice\setup.cmd --config config_test.toml
 - Each run ends with a summary: processed, waiting for supplier data, duplicates, failed.
   Duplicates and failed invoices stay in `invoiceIN` and are reported on every run until you remove them.
 
+## Removing the Python packages
+
+Double-click **`uninstall.cmd`** to remove all Python add-ons that `setup.cmd` installed: it deletes
+the folder `.venv` (after asking) and can also clear pip's download cache. It does not touch
+invoices, `invoiceList.xlsx`, `config.toml`, the scripts, Python itself, Ollama or the model.
+Run `setup.cmd` to install them again.
+
 Files created by the program in the data folder:
 
 ```

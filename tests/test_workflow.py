@@ -338,3 +338,37 @@ def test_payment_method_dropdown_survives_saving(env):
     assert dvs[0].type == "list"
     assert dvs[0].formula1 == '"credit card,reimbursement,bank transfer,refund"'
     assert str(dvs[0].sqref) == "B2:B1048576"
+
+
+FORMULAS = dict(supplier="=HYPERLINK(\"http://x\")", item="=1+1", currency="EUR", invoice_number="=A1")
+
+
+def _no_formulas(path):
+    import zipfile
+
+    with zipfile.ZipFile(path) as z:
+        for name in z.namelist():
+            if name.startswith("xl/worksheets/"):
+                assert b"<f>" not in z.read(name) and b"<f " not in z.read(name), name
+
+
+def test_formula_like_values_from_invoice_are_stored_as_text(env):
+    env.set_supplier(FORMULAS["supplier"], payment="credit card", booking="4400")
+    env.add_invoice("=cmd.pdf", raw(**{k: v for k, v in FORMULAS.items()}))
+    s = env.run()
+    assert s.processed == ["=cmd.pdf"]
+    ws = env.cells("overviewInvoices")
+    for col, expected in (("B", "=1+1"), ("C", FORMULAS["supplier"]), ("H", "=A1"), ("I", "=cmd.pdf")):
+        assert ws[f"{col}2"].value == expected
+        assert ws[f"{col}2"].data_type == "s"
+    _no_formulas(env.workbook)
+
+
+def test_formula_like_new_supplier_is_stored_as_text(env):
+    env.add_invoice("a.pdf", raw(supplier="=2*3"))
+    s = env.run()
+    assert s.waiting == ["a.pdf"]
+    for sheet in ("paymentMethods", "bookingCodes"):
+        cell = env.cells(sheet)["A2"]
+        assert cell.value == "=2*3" and cell.data_type == "s"
+    _no_formulas(env.workbook)

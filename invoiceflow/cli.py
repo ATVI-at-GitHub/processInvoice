@@ -67,6 +67,7 @@ def close_logging(log: logging.Logger) -> None:
     for h in list(log.handlers):
         h.close()
         log.removeHandler(h)
+    log.propagate = True
 
 
 def run_check(cfg: Config, log: logging.Logger, model: OllamaModel | None) -> bool:
